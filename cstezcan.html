@@ -91,6 +91,18 @@
       background: var(--bg-alt);
     }
 
+    .photo-slot-frame {
+      position: relative;
+      overflow: hidden;
+      border-radius: 0.75rem;
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.04);
+    }
+
+    html.dark .photo-slot-frame {
+      background: rgba(2, 6, 23, 0.55);
+    }
+
     ::-webkit-scrollbar {
       width: 8px;
     }
@@ -134,12 +146,12 @@
         <a href="#inventions" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition" data-i18n="nav_inventions">Inventions</a>
         <a href="#patents" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition" data-i18n="nav_patents">Patents</a>
         <a href="#recognition" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition" data-i18n="nav_recognition">Impact</a>
+        <a href="#photo-registry" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition" data-i18n="nav_photos">Photos</a>
         <a href="#contact" class="hover:text-cyan-600 dark:hover:text-cyan-400 transition" data-i18n="nav_contact">Contact</a>
       </nav>
 
       <!-- Controls: TARSENS Main Page Link + Dark/Light Toggle + ENG/TRK Switcher -->
       <div class="flex items-center gap-2">
-        <!-- Direction to TARSENS Main Page (index.html) -->
         <a href="index.html"
           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500/15 to-cyan-500/15 border border-emerald-500/40 hover:border-emerald-400 text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 transition shadow-sm"
           title="Go to TARSENS R&D Main Portal (index.html)">
@@ -148,14 +160,12 @@
           <span>↗</span>
         </a>
 
-        <!-- Dark / Light Mode Toggle -->
         <button id="themeToggle" onclick="toggleTheme()" aria-label="Toggle Dark or Light Mode"
           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-cyan-500 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 transition shadow-sm">
           <span id="themeIcon">☀</span>
           <span id="themeLabel" class="hidden sm:inline">LIGHT</span>
         </button>
 
-        <!-- ENG / TRK Switcher -->
         <button id="langToggle" onclick="toggleLanguage()" aria-label="Switch Language"
           class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-cyan-500/40 hover:border-cyan-400 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 transition shadow-sm">
           <span id="langBadgeEn" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-700 dark:text-cyan-300">ENG</span>
@@ -163,7 +173,6 @@
           <span id="langBadgeTr" class="px-1.5 py-0.5 rounded text-slate-500 dark:text-slate-400">TRK</span>
         </button>
 
-        <!-- Mobile Menu Button -->
         <button id="mobileMenuBtn" onclick="toggleMobileMenu()" aria-label="Toggle Menu"
           class="xl:hidden p-2 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-cyan-500">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -182,6 +191,7 @@
       <a href="#inventions" onclick="toggleMobileMenu()" class="block py-2 text-slate-700 dark:text-slate-300 hover:text-cyan-500" data-i18n="nav_inventions">Inventions</a>
       <a href="#patents" onclick="toggleMobileMenu()" class="block py-2 text-slate-700 dark:text-slate-300 hover:text-cyan-500" data-i18n="nav_patents">Patents</a>
       <a href="#recognition" onclick="toggleMobileMenu()" class="block py-2 text-slate-700 dark:text-slate-300 hover:text-cyan-500" data-i18n="nav_recognition">Global Impact</a>
+      <a href="#photo-registry" onclick="toggleMobileMenu()" class="block py-2 text-slate-700 dark:text-slate-300 hover:text-cyan-500" data-i18n="nav_photos">Photo Slots</a>
       <a href="#contact" onclick="toggleMobileMenu()" class="block py-2 text-slate-700 dark:text-slate-300 hover:text-cyan-500" data-i18n="nav_contact">Contact</a>
     </div>
   </header>
@@ -198,8 +208,9 @@
               <span data-i18n="hero_status">SOLO DEEP-TECH R&amp;D ARCHITECT // BURSA &amp; BALIKESİR, TÜRKİYE</span>
             </div>
 
+            <!-- Full name in Black on Light mode, White on Dark mode -->
             <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.08]">
-              CELİL SERHAN <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 via-emerald-500 to-amber-500 dark:from-cyan-400 dark:via-emerald-400 dark:to-amber-300">TEZCAN</span>
+              CELİL SERHAN TEZCAN
             </h1>
 
             <p class="text-lg sm:text-xl font-medium text-cyan-700 dark:text-cyan-300/95 leading-snug" data-i18n="hero_tagline">
@@ -268,7 +279,6 @@
                 <span class="text-cyan-600 dark:text-cyan-400 font-semibold" id="simModeLabel">1024-LENS ARRAY</span>
               </div>
 
-              <!-- Interactive Canvas: Metalens Phase & Interferometry Visualizer (Retains dark optical bench contrast) -->
               <div class="relative rounded-xl overflow-hidden bg-[#060911] border border-slate-300 dark:border-slate-800/90 aspect-[16/11]">
                 <canvas id="opticsCanvas" class="w-full h-full block"></canvas>
                 <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-mono bg-slate-950/85 backdrop-blur px-3 py-1.5 rounded-lg border border-slate-800">
@@ -277,7 +287,6 @@
                 </div>
               </div>
 
-              <!-- Hardware Pedigree Badges -->
               <div class="grid grid-cols-3 gap-2.5 mt-4 font-mono text-center">
                 <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
                   <div class="text-cyan-600 dark:text-cyan-400 font-bold text-sm">3x NVIDIA</div>
@@ -380,6 +389,15 @@
             <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed" data-i18n="origin_sub">
               4th-generation farmer • 2nd-generation Agricultural Engineer (BSc Animal Sciences, MSc Biosystems Engineering — Bursa Uludağ University).
             </p>
+
+            <!-- PHOTO SLOT: Portrait / Field & Lab Origin Photo -->
+            <div class="photo-slot-frame aspect-[16/10] mt-4" data-photo-slot="origin_portrait">
+              <img data-photo-src="origin_portrait" alt="Celil Serhan Tezcan — Lab & Field Origin" class="hidden w-full h-full object-cover" />
+              <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-4 text-center font-mono text-xs text-slate-500 dark:text-slate-400">
+                <span class="text-cyan-600 dark:text-cyan-400 font-bold mb-1">[PHOTO SLOT: origin_portrait]</span>
+                <span>Topic: Portrait / Field Farm or Optical Lab</span>
+              </div>
+            </div>
           </div>
 
           <div class="lg:col-span-7 space-y-4 text-slate-700 dark:text-slate-300 text-base leading-relaxed">
@@ -389,6 +407,24 @@
             <p data-i18n="origin_p2">
               In 2017, I established <strong class="text-slate-900 dark:text-white">TARSENS R&amp;D Ltd.</strong> as my personal engineering and commercialization vehicle. Whether designing over 50% of my PCBs in-house, machining micron-accurate wafer stages for masked UV lithography, or training generative adversarial networks on 1M+ agricultural images, I own the entire vertical stack so hardware and AI co-evolve without friction.
             </p>
+
+            <!-- PHOTO SLOT: Second Origin / Workshop Bench Photo -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div class="photo-slot-frame aspect-[16/10]" data-photo-slot="origin_bench">
+                <img data-photo-src="origin_bench" alt="Custom Hardware & Lithography Bench" class="hidden w-full h-full object-cover" />
+                <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <span class="text-emerald-600 dark:text-emerald-400 font-bold">[PHOTO SLOT: origin_bench]</span>
+                  <span>Topic: Workbench / Lithography / PCB</span>
+                </div>
+              </div>
+              <div class="photo-slot-frame aspect-[16/10]" data-photo-slot="origin_field">
+                <img data-photo-src="origin_field" alt="Precision Agriculture Field Deployment" class="hidden w-full h-full object-cover" />
+                <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <span class="text-amber-600 dark:text-amber-400 font-bold">[PHOTO SLOT: origin_field]</span>
+                  <span>Topic: Vineyard / Orchard / Greenhouse Field</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -407,17 +443,26 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           <!-- Pillar 1: Photonics & Masked Lithography -->
-          <div class="glass-card rounded-2xl p-6 transition">
-            <div class="flex items-center justify-between mb-4">
-              <span class="px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 font-mono text-xs text-cyan-700 dark:text-cyan-300">LAYER 01 // PHOTONICS</span>
-              <svg class="w-6 h-6 text-cyan-600 dark:text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8"/>
-              </svg>
+          <div class="glass-card rounded-2xl p-6 transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-3 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 font-mono text-xs text-cyan-700 dark:text-cyan-300">LAYER 01 // PHOTONICS</span>
+                <svg class="w-6 h-6 text-cyan-600 dark:text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8"/>
+                </svg>
+              </div>
+              <div class="photo-slot-frame aspect-[16/9] mb-4" data-photo-slot="stack_photonics">
+                <img data-photo-src="stack_photonics" alt="Photonics & Masked Lithography" class="hidden w-full h-full object-cover" />
+                <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <span class="text-cyan-600 dark:text-cyan-400 font-bold">[PHOTO SLOT: stack_photonics]</span>
+                  <span>Topic: Wafer Stage / UV Lithography / Metalens</span>
+                </div>
+              </div>
+              <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" data-i18n="pillar1_title">Photonics &amp; Masked Lithography</h3>
+              <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4" data-i18n="pillar1_desc">
+                Bootstrapped in-house optical fabrication bench: custom micron-precision wafer stage, collimated UV masked exposure system, programmable spin coater, dip coater, and PID thermal curing beds for flat lenses and metalens arrays.
+              </p>
             </div>
-            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" data-i18n="pillar1_title">Photonics &amp; Masked Lithography</h3>
-            <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4" data-i18n="pillar1_desc">
-              Bootstrapped in-house optical fabrication bench: custom micron-precision wafer stage, collimated UV masked exposure system, programmable spin coater, dip coater, and PID thermal curing beds for flat lenses and metalens arrays.
-            </p>
             <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
               <span class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-900 text-cyan-700 dark:text-cyan-300 border border-slate-200 dark:border-slate-800">Micron Wafer Stage</span>
               <span class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-900 text-cyan-700 dark:text-cyan-300 border border-slate-200 dark:border-slate-800">UV Masked Exposure</span>
@@ -427,17 +472,26 @@
           </div>
 
           <!-- Pillar 2: Edge AI & Computer Vision -->
-          <div class="glass-card rounded-2xl p-6 transition">
-            <div class="flex items-center justify-between mb-4">
-              <span class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 font-mono text-xs text-emerald-700 dark:text-emerald-300">LAYER 02 // NEURAL COMPUTE</span>
-              <svg class="w-6 h-6 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
-              </svg>
+          <div class="glass-card rounded-2xl p-6 transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 font-mono text-xs text-emerald-700 dark:text-emerald-300">LAYER 02 // NEURAL COMPUTE</span>
+                <svg class="w-6 h-6 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                  <rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+                </svg>
+              </div>
+              <div class="photo-slot-frame aspect-[16/9] mb-4" data-photo-slot="stack_edge_ai">
+                <img data-photo-src="stack_edge_ai" alt="Edge AI & Computer Vision" class="hidden w-full h-full object-cover" />
+                <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <span class="text-emerald-600 dark:text-emerald-400 font-bold">[PHOTO SLOT: stack_edge_ai]</span>
+                  <span>Topic: Vision Inference / Yield / Phase Map</span>
+                </div>
+              </div>
+              <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" data-i18n="pillar2_title">Edge AI &amp; Computer Vision</h3>
+              <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4" data-i18n="pillar2_desc">
+                Real-time inference on low-power embedded GPUs and CPU-only pipelines. From custom Darknet/YOLO architectures (v4–v26) and CUDA C++ kernels to StyleGAN/Pix2Pix synthetic dataset generation and flat-lens deconvolution.
+              </p>
             </div>
-            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" data-i18n="pillar2_title">Edge AI &amp; Computer Vision</h3>
-            <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4" data-i18n="pillar2_desc">
-              Real-time inference on low-power embedded GPUs and CPU-only pipelines. From custom Darknet/YOLO architectures (v4–v26) and CUDA C++ kernels to StyleGAN/Pix2Pix synthetic dataset generation and flat-lens deconvolution.
-            </p>
             <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
               <span class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-800">YOLOv4–v26 / Darknet</span>
               <span class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-slate-800">PyTorch / TensorFlow</span>
@@ -448,17 +502,26 @@
           </div>
 
           <!-- Pillar 3: Autonomous Robotics (UGV & UAV) -->
-          <div class="glass-card rounded-2xl p-6 transition">
-            <div class="flex items-center justify-between mb-4">
-              <span class="px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 font-mono text-xs text-amber-700 dark:text-amber-300">LAYER 03 // AUTONOMY</span>
-              <svg class="w-6 h-6 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-              </svg>
+          <div class="glass-card rounded-2xl p-6 transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 font-mono text-xs text-amber-700 dark:text-amber-300">LAYER 03 // AUTONOMY</span>
+                <svg class="w-6 h-6 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                </svg>
+              </div>
+              <div class="photo-slot-frame aspect-[16/9] mb-4" data-photo-slot="stack_robotics">
+                <img data-photo-src="stack_robotics" alt="Autonomous Robotics UGV & UAV" class="hidden w-full h-full object-cover" />
+                <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <span class="text-amber-600 dark:text-amber-400 font-bold">[PHOTO SLOT: stack_robotics]</span>
+                  <span>Topic: Caterpillar Xs Rover / Drone / LIDAR</span>
+                </div>
+              </div>
+              <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" data-i18n="pillar3_title">Autonomous Robotics (UGV &amp; UAV)</h3>
+              <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4" data-i18n="pillar3_desc">
+                Mechanical kinematics, chassis fabrication, and high-speed perception. Built the articulated Caterpillar Xs all-terrain UGV, patented 1,000 kph TRIO optical collision avoidance, live-NDVI UAV payloads, and rotor imbalance diagnostics.
+              </p>
             </div>
-            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" data-i18n="pillar3_title">Autonomous Robotics (UGV &amp; UAV)</h3>
-            <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4" data-i18n="pillar3_desc">
-              Mechanical kinematics, chassis fabrication, and high-speed perception. Built the articulated Caterpillar Xs all-terrain UGV, patented 1,000 kph TRIO optical collision avoidance, live-NDVI UAV payloads, and rotor imbalance diagnostics.
-            </p>
             <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
               <span class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-900 text-amber-700 dark:text-amber-300 border border-slate-200 dark:border-slate-800">Caterpillar Xs UGV</span>
               <span class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-900 text-amber-700 dark:text-amber-300 border border-slate-200 dark:border-slate-800">1000 kph TRIO Sense-Avoid</span>
@@ -468,17 +531,26 @@
           </div>
 
           <!-- Pillar 4: Embedded Hardware & Ultra-Low-Power IoT -->
-          <div class="glass-card rounded-2xl p-6 transition">
-            <div class="flex items-center justify-between mb-4">
-              <span class="px-3 py-1 rounded-lg bg-purple-500/15 border border-purple-500/30 font-mono text-xs text-purple-700 dark:text-purple-300">LAYER 04 // SILICON &amp; RF</span>
-              <svg class="w-6 h-6 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>
-              </svg>
+          <div class="glass-card rounded-2xl p-6 transition flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-3 py-1 rounded-lg bg-purple-500/15 border border-purple-500/30 font-mono text-xs text-purple-700 dark:text-purple-300">LAYER 04 // SILICON &amp; RF</span>
+                <svg class="w-6 h-6 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                  <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>
+                </svg>
+              </div>
+              <div class="photo-slot-frame aspect-[16/9] mb-4" data-photo-slot="stack_iot">
+                <img data-photo-src="stack_iot" alt="Embedded Hardware & WSN Nodes" class="hidden w-full h-full object-cover" />
+                <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <span class="text-purple-600 dark:text-purple-400 font-bold">[PHOTO SLOT: stack_iot]</span>
+                  <span>Topic: BEEZ! Sensor Nodes / Custom PCBs</span>
+                </div>
+              </div>
+              <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" data-i18n="pillar4_title">Embedded Hardware &amp; Ultra-Low-Power IoT</h3>
+              <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4" data-i18n="pillar4_desc">
+                Over 50% of deployment circuit boards designed in-house from schematic to SMD assembly. Deep bare-metal and Linux embedded mastery across NVIDIA Jetson (8+ yrs), Raspberry Pi (10+ yrs), Arduino (15+ yrs), and 2.4GHz multi-hop WSNs.
+              </p>
             </div>
-            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" data-i18n="pillar4_title">Embedded Hardware &amp; Ultra-Low-Power IoT</h3>
-            <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4" data-i18n="pillar4_desc">
-              Over 50% of deployment circuit boards designed in-house from schematic to SMD assembly. Deep bare-metal and Linux embedded mastery across NVIDIA Jetson (8+ yrs), Raspberry Pi (10+ yrs), Arduino (15+ yrs), and 2.4GHz multi-hop WSNs.
-            </p>
             <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
               <span class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-900 text-purple-700 dark:text-purple-300 border border-slate-200 dark:border-slate-800">&gt;50% In-House PCBs</span>
               <span class="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-900 text-purple-700 dark:text-purple-300 border border-slate-200 dark:border-slate-800">NVIDIA Jetson (8+ yrs)</span>
@@ -499,7 +571,6 @@
             <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white mt-2" data-i18n="inv_heading">Flagship Inventions &amp; R&amp;D Portfolio</h2>
           </div>
 
-          <!-- Interactive Domain Filter Pills -->
           <div class="flex flex-wrap gap-2" id="domainFilters">
             <button onclick="filterProjects('all')" data-filter="all"
               class="filter-btn active px-3.5 py-2 rounded-xl font-mono text-xs font-semibold bg-cyan-500 text-slate-950 transition" data-i18n="filter_all">
@@ -551,6 +622,31 @@
           <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white mt-2" data-i18n="rec_heading">Grants, Keynotes &amp; National Advisory</h2>
         </div>
 
+        <!-- Optional Event / Keynote Photo Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
+          <div class="photo-slot-frame aspect-[16/10]" data-photo-slot="impact_summit_1">
+            <img data-photo-src="impact_summit_1" alt="Keynote / Summit Presentation" class="hidden w-full h-full object-cover" />
+            <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <span class="text-amber-600 dark:text-amber-400 font-bold">[PHOTO SLOT: impact_summit_1]</span>
+              <span>Topic: Keynote / Summit / Award</span>
+            </div>
+          </div>
+          <div class="photo-slot-frame aspect-[16/10]" data-photo-slot="impact_summit_2">
+            <img data-photo-src="impact_summit_2" alt="International Delegation / Expo" class="hidden w-full h-full object-cover" />
+            <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <span class="text-cyan-600 dark:text-cyan-400 font-bold">[PHOTO SLOT: impact_summit_2]</span>
+              <span>Topic: Expo / Demo / Field Trial</span>
+            </div>
+          </div>
+          <div class="photo-slot-frame aspect-[16/10]" data-photo-slot="impact_summit_3">
+            <img data-photo-src="impact_summit_3" alt="Hardware Prototype Showcase" class="hidden w-full h-full object-cover" />
+            <div data-photo-placeholder class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <span class="text-emerald-600 dark:text-emerald-400 font-bold">[PHOTO SLOT: impact_summit_3]</span>
+              <span>Topic: Prototype / Trophy / Team</span>
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="glass-card rounded-2xl p-6 space-y-4">
             <div class="flex items-center gap-2.5 text-amber-600 dark:text-amber-400 font-mono text-xs uppercase tracking-wider font-semibold">
@@ -575,6 +671,25 @@
             </div>
             <ul class="space-y-3 text-sm text-slate-700 dark:text-slate-300" id="advisoryList"></ul>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6.5 PHOTO SLOT REFERENCE & BATCH REPLACEMENT GUIDE -->
+    <section id="photo-registry" class="py-14 sm:py-16 border-b border-slate-200 dark:border-slate-800/80 section-alt">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="glass-card rounded-2xl p-6 sm:p-8 border border-amber-500/30">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4 mb-5">
+            <div>
+              <div class="font-mono text-xs uppercase tracking-widest text-amber-600 dark:text-amber-400" data-i18n="photos_kicker">05.5 // MEDIA SLOT REFERENCE (BATCH SWAP)</div>
+              <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-1" data-i18n="photos_heading">Photo Slots by Topic (16 Total Slots)</h2>
+            </div>
+            <div class="font-mono text-xs text-slate-500 dark:text-slate-400" data-i18n="photos_hint">
+              Edit <code class="text-cyan-600 dark:text-cyan-400">PHOTO_REGISTRY</code> in the script below to populate every slot in one go.
+            </div>
+          </div>
+
+          <div id="photoReferenceList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs"></div>
         </div>
       </div>
     </section>
@@ -630,7 +745,7 @@
                   <select id="inquiryTrack" class="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-cyan-400">
                     <option value="R&D Leadership / Principal Architect" data-i18n="track_1">R&amp;D Leadership / Principal Architect Role</option>
                     <option value="Photonics & Flat-Optics Licensing / Joint R&D" data-i18n="track_2">Photonics &amp; Flat-Optics Licensing / Joint R&amp;D</option>
-                    <option value="Edge AI, Robotics & Defense Payloads" data-i18n="track_3">Edge AI, Robotics &amp; Defense Optical Payloads</option>
+                    <option value="Edge AI, Robotics & Defense Optical Payloads" data-i18n="track_3">Edge AI, Robotics &amp; Defense Optical Payloads</option>
                     <option value="Deep-Tech Advisory & Keynote Speaking" data-i18n="track_4">Deep-Tech Advisory &amp; Keynote Speaking</option>
                   </select>
                 </div>
@@ -668,6 +783,31 @@
     </section>
   </main>
 
+  <!--
+    ===========================================================================
+    BOTTOM COMMENTED PHOTO REFERENCE LIST (FOR QUICK ONE-GO REPLACEMENT)
+    ===========================================================================
+    1. origin_portrait   [Topic: Portrait / Field Farm / Lab]      -> "photos/origin_portrait.jpg"
+    2. origin_bench      [Topic: Lithography / Optical Bench]     -> "photos/origin_bench.jpg"
+    3. origin_field      [Topic: Vineyard / Orchard / Greenhouse]   -> "photos/origin_field.jpg"
+    4. stack_photonics   [Topic: Wafer Stage / UV / Metalens]       -> "photos/stack_photonics.jpg"
+    5. stack_edge_ai     [Topic: Vision AI / Yield / Phase]        -> "photos/stack_edge_ai.jpg"
+    6. stack_robotics    [Topic: Caterpillar Xs UGV / UAV / LIDAR] -> "photos/stack_robotics.jpg"
+    7. stack_iot         [Topic: BEEZ! Sensor Nodes / Custom PCB]  -> "photos/stack_iot.jpg"
+    8. proj_litholabs    [Topic: LithoLabs Flat Optics]           -> "photos/proj_litholabs.jpg"
+    9. proj_yield        [Topic: Vineyard Yield / ViTiMAP]         -> "photos/proj_yield.jpg"
+    10. proj_fpm         [Topic: Mobile-OLED Fourier Ptychography] -> "photos/proj_fpm.jpg"
+    11. proj_trio        [Topic: Caterpillar Xs UGV / TRIO]        -> "photos/proj_trio.jpg"
+    12. proj_spectralix  [Topic: Spectralix NDVI / Satellite]      -> "photos/proj_spectralix.jpg"
+    13. proj_beez        [Topic: BEEZ! 2xAA WSN Hardware]          -> "photos/proj_beez.jpg"
+    14. proj_evetbal     [Topic: EVETBAL Apiculture / Pollen]      -> "photos/proj_evetbal.jpg"
+    15. proj_industrial  [Topic: Fertilizer / Olive / Shaker AI]   -> "photos/proj_industrial.jpg"
+    16. impact_summit_1  [Topic: Keynote / Summit / Award]         -> "photos/impact_summit_1.jpg"
+    17. impact_summit_2  [Topic: Expo / Demo / Field Trial]        -> "photos/impact_summit_2.jpg"
+    18. impact_summit_3  [Topic: Prototype / Trophy / Team]        -> "photos/impact_summit_3.jpg"
+    ===========================================================================
+  -->
+
   <!-- Footer -->
   <footer class="border-t border-slate-200 dark:border-slate-800/80 py-8 text-center font-mono text-xs text-slate-500">
     <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -703,6 +843,31 @@
 
   <script>
     // =========================================================================
+    // 0. CENTRALIZED PHOTO REGISTRY (REPLACE ALL IMAGE URLS / PATHS HERE)
+    // Leave src as "" to keep the clean topic placeholder visible until assigned.
+    // =========================================================================
+    const PHOTO_REGISTRY = {
+      origin_portrait:  { topic: 'Portrait / Lab or Farm',       src: '' },
+      origin_bench:     { topic: 'Lithography / Optical Bench',  src: '' },
+      origin_field:     { topic: 'Vineyard / Field Deployment',  src: '' },
+      stack_photonics:  { topic: 'Wafer Stage / UV / Metalens',  src: '' },
+      stack_edge_ai:    { topic: 'Vision AI / Yield / Phase',    src: '' },
+      stack_robotics:   { topic: 'Caterpillar Xs / UAV / LIDAR', src: '' },
+      stack_iot:        { topic: 'BEEZ! WSN / Custom PCB',       src: '' },
+      proj_litholabs:   { topic: 'LithoLabs Flat Optics',        src: '' },
+      proj_yield:       { topic: 'Vineyard Yield / ViTiMAP',     src: '' },
+      proj_fpm:         { topic: 'OLED Fourier Ptychography',    src: '' },
+      proj_trio:        { topic: 'Caterpillar Xs / TRIO',        src: '' },
+      proj_spectralix:  { topic: 'Spectralix NDVI / Satellite',  src: '' },
+      proj_beez:        { topic: 'BEEZ! 2xAA WSN Hardware',      src: '' },
+      proj_evetbal:     { topic: 'EVETBAL Bees / Palynology',    src: '' },
+      proj_industrial:  { topic: 'Fertilizer / Olive / Safety',  src: '' },
+      impact_summit_1:  { topic: 'Keynote / Summit / Award',     src: '' },
+      impact_summit_2:  { topic: 'Expo / Demo / Field Trial',    src: '' },
+      impact_summit_3:  { topic: 'Prototype / Trophy / Team',    src: '' }
+    };
+
+    // =========================================================================
     // 1. BILINGUAL DICTIONARY, THEME STATE & STRUCTURED PORTFOLIO DATASET
     // =========================================================================
     let currentLang = localStorage.getItem('cst_lang') || 'en';
@@ -719,6 +884,7 @@
         nav_inventions: 'Inventions',
         nav_patents: 'Patents',
         nav_recognition: 'Impact',
+        nav_photos: 'Photos',
         nav_contact: 'Contact',
         theme_light: 'LIGHT',
         theme_dark: 'DARK',
@@ -780,6 +946,9 @@
         rec_col1_title: 'International Grants & Honors',
         rec_col2_title: 'Invited Keynotes & Summits',
         rec_col3_title: 'Defense/State Advisory & Papers',
+        photos_kicker: '05.5 // MEDIA SLOT REFERENCE (BATCH SWAP)',
+        photos_heading: 'Photo Slots by Topic (18 Total Slots)',
+        photos_hint: 'Edit PHOTO_REGISTRY in the script below to populate every slot in one go.',
         contact_kicker: '06 // DIRECT CHANNEL',
         contact_heading: 'Initiate Technical Collaboration or R&D Leadership Dialogue',
         contact_desc: 'Available for Principal Edge AI / Photonics / Robotics Architect roles, VP of R&D leadership, defense & aerospace optical payloads, and deep-tech strategic advisory.',
@@ -811,6 +980,7 @@
         nav_inventions: 'İcatlar',
         nav_patents: 'Patentler',
         nav_recognition: 'Küresel Etki',
+        nav_photos: 'Fotoğraflar',
         nav_contact: 'İletişim',
         theme_light: 'AÇIK',
         theme_dark: 'KOYU',
@@ -872,6 +1042,9 @@
         rec_col1_title: 'Uluslararası Hibeler ve Ödüller',
         rec_col2_title: 'Davetli Konuşmalar ve Zirveler',
         rec_col3_title: 'Savunma/Devlet Danışmanlığı ve Yayınlar',
+        photos_kicker: '05.5 // FOTOĞRAF YUVASI REHBERİ (TOPLU DEĞİŞTİRME)',
+        photos_heading: 'Konulara Göre Fotoğraf Yuvaları (Toplam 18 Yuva)',
+        photos_hint: 'Tüm yuvaları tek seferde doldurmak için aşağıdaki PHOTO_REGISTRY nesnesini düzenleyin.',
         contact_kicker: '06 // DOĞRUDAN İLETİŞİM KANALI',
         contact_heading: 'Teknik İş Birliği veya Ar-Ge Liderliği Görüşmesi Başlatın',
         contact_desc: 'Baş Uçta Yapay Zeka / Fotonik / Robotik Mimarı rolleri, Ar-Ge Direktörlüğü (VP of R&D), savunma ve havacılık optik faydalı yükleri ve derin teknoloji stratejik danışmanlığı için ulaşabilirsiniz.',
@@ -899,6 +1072,7 @@
     const projectsData = [
       {
         id: 'litholabs',
+        photoKey: 'proj_litholabs',
         domain: 'photonics',
         period: '2023 – 2026',
         metricBadge: '0.996 SSIM // 42.85 dB PSNR',
@@ -928,6 +1102,7 @@
       },
       {
         id: 'yieldestimator',
+        photoKey: 'proj_yield',
         domain: 'agritech',
         period: '2019 – 2026',
         metricBadge: '99.778% WORLD-RECORD ACCURACY',
@@ -957,6 +1132,7 @@
       },
       {
         id: 'fpm',
+        photoKey: 'proj_fpm',
         domain: 'photonics',
         period: '2026',
         metricBadge: 'OPEN-SOURCE 3D PHASE // OLED-FPM',
@@ -986,6 +1162,7 @@
       },
       {
         id: 'caterpillar-trio',
+        photoKey: 'proj_trio',
         domain: 'robotics',
         period: '2021 – 2025',
         metricBadge: '1,000 KPH SENSE & AVOID // TRIO',
@@ -1013,6 +1190,7 @@
       },
       {
         id: 'spectralix',
+        photoKey: 'proj_spectralix',
         domain: 'agritech',
         period: '2016 – 2024',
         metricBadge: '3,600x SPEEDUP // 99.6% LAKE AI',
@@ -1040,6 +1218,7 @@
       },
       {
         id: 'beez',
+        photoKey: 'proj_beez',
         domain: 'iot',
         period: '2013 – 2020',
         metricBadge: '8-YEAR BATTERY (2xAA) // 3.5B+ PTS',
@@ -1067,6 +1246,7 @@
       },
       {
         id: 'evetbal',
+        photoKey: 'proj_evetbal',
         domain: 'agritech',
         period: '2024 – Present',
         metricBadge: '4K HDR10+ // PALYNOLOGY AI',
@@ -1094,6 +1274,7 @@
       },
       {
         id: 'industrial-suite',
+        photoKey: 'proj_industrial',
         domain: 'iot',
         period: '2018 – 2025',
         metricBadge: 'MULTI-SECTOR EDGE AI & SAFETY',
@@ -1201,7 +1382,52 @@
     };
 
     // =========================================================================
-    // 2. THEME SWITCHER (DARK / LIGHT MODE)
+    // 2. PHOTO REGISTRY HELPER & REFERENCE LIST RENDERER
+    // =========================================================================
+    function getPhotoSrc(key) {
+      return (PHOTO_REGISTRY[key] && PHOTO_REGISTRY[key].src) ? PHOTO_REGISTRY[key].src.trim() : '';
+    }
+
+    function applyPhotoRegistry() {
+      document.querySelectorAll('[data-photo-slot]').forEach(slot => {
+        const key = slot.getAttribute('data-photo-slot');
+        const img = slot.querySelector('[data-photo-src]');
+        const placeholder = slot.querySelector('[data-photo-placeholder]');
+        const src = getPhotoSrc(key);
+        if (img && placeholder) {
+          if (src) {
+            img.src = src;
+            img.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+          } else {
+            img.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+          }
+        }
+      });
+
+      const refContainer = document.getElementById('photoReferenceList');
+      if (refContainer) {
+        refContainer.innerHTML = Object.entries(PHOTO_REGISTRY).map(([key, info]) => {
+          const isSet = Boolean(info.src && info.src.trim());
+          return `
+            <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-cyan-700 dark:text-cyan-300">${key}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] ${isSet ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}">
+                  ${isSet ? 'SET' : 'EMPTY'}
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-600 dark:text-slate-400">${info.topic}</div>
+              <div class="text-[10px] text-slate-500 truncate">${isSet ? info.src : 'src: ""'}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 3. THEME SWITCHER (DARK / LIGHT MODE)
     // =========================================================================
     function applyTheme(theme) {
       currentTheme = theme;
@@ -1222,7 +1448,7 @@
     }
 
     // =========================================================================
-    // 3. RENDERING FUNCTIONS & LANGUAGE TOGGLE
+    // 4. RENDERING FUNCTIONS & LANGUAGE TOGGLE
     // =========================================================================
     function renderProjects() {
       const grid = document.getElementById('projectsGrid');
@@ -1240,6 +1466,9 @@
       grid.innerHTML = filtered.map(proj => {
         const content = proj[currentLang];
         const badgeStyle = accentColors[proj.accent] || accentColors.cyan;
+        const photoInfo = PHOTO_REGISTRY[proj.photoKey] || { topic: proj.id, src: '' };
+        const hasPhoto = Boolean(photoInfo.src && photoInfo.src.trim());
+
         return `
           <article onclick="openProjectModal('${proj.id}')"
             class="glass-card rounded-2xl p-6 cursor-pointer transition flex flex-col justify-between group">
@@ -1250,6 +1479,17 @@
                 </span>
                 <span class="font-mono text-xs text-slate-500 dark:text-slate-400">${proj.period}</span>
               </div>
+
+              <div class="photo-slot-frame aspect-[16/9] mb-4">
+                ${hasPhoto
+                  ? `<img src="${photoInfo.src}" alt="${content.title}" class="w-full h-full object-cover" />`
+                  : `<div class="w-full h-full flex flex-col items-center justify-center p-3 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                       <span class="text-cyan-600 dark:text-cyan-400 font-bold">[PHOTO SLOT: ${proj.photoKey}]</span>
+                       <span>Topic: ${photoInfo.topic}</span>
+                     </div>`
+                }
+              </div>
+
               <div class="font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">${content.tag}</div>
               <h3 class="text-xl font-bold text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-300 transition mb-2.5">${content.title}</h3>
               <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">${content.summary}</p>
@@ -1320,6 +1560,7 @@
       renderProjects();
       renderPatents();
       renderRecognition();
+      applyPhotoRegistry();
     }
 
     function toggleLanguage() {
@@ -1347,13 +1588,20 @@
       const content = proj[currentLang];
       const modal = document.getElementById('projectModal');
       const body = document.getElementById('modalContent');
+      const photoInfo = PHOTO_REGISTRY[proj.photoKey] || { topic: proj.id, src: '' };
+      const hasPhoto = Boolean(photoInfo.src && photoInfo.src.trim());
 
       body.innerHTML = `
         <div class="font-mono text-xs text-cyan-600 dark:text-cyan-400 uppercase tracking-wider mb-1">${content.tag} // ${proj.period}</div>
         <h3 class="text-2xl font-bold text-slate-900 dark:text-white pr-8 mb-3">${content.title}</h3>
-        <div class="inline-block px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 font-mono text-xs text-emerald-700 dark:text-emerald-300 mb-5">
+        <div class="inline-block px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 font-mono text-xs text-emerald-700 dark:text-emerald-300 mb-4">
           ${proj.metricBadge}
         </div>
+        ${hasPhoto ? `
+          <div class="photo-slot-frame aspect-[16/9] mb-5">
+            <img src="${photoInfo.src}" alt="${content.title}" class="w-full h-full object-cover" />
+          </div>
+        ` : ''}
         <p class="text-slate-700 dark:text-slate-300 text-sm sm:text-base leading-relaxed mb-5">${content.summary}</p>
         <div class="space-y-3 mb-6">
           ${content.details.map(d => `
@@ -1422,7 +1670,7 @@
     }
 
     // =========================================================================
-    // 4. INTERACTIVE FLAT-OPTICS & INTERFEROMETRY CANVAS SIMULATION
+    // 5. INTERACTIVE FLAT-OPTICS & INTERFEROMETRY CANVAS SIMULATION
     // =========================================================================
     function initOpticsCanvas() {
       const canvas = document.getElementById('opticsCanvas');
