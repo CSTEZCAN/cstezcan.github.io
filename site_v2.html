@@ -141,7 +141,7 @@
   </main>
 
   <script>
-    const YOUTUBE_ID = "kGxSh1YoIeQ"; // Replace with your YouTube video ID
+    const YOUTUBE_ID = "kGxSh1YoIeQ";
 
     const video = document.getElementById("bgVideo");
     const ytPlayer = document.getElementById("ytPlayer");
@@ -153,7 +153,7 @@
     let localAttemptedAfterTap = false;
     let ytLoaded = false;
 
-    directYtLink.href = `https://www.youtube.com/watch?v=${encodeURIComponent(YOUTUBE_ID)}`;
+    directYtLink.href = `https://www.youtube.com/shorts/${encodeURIComponent(YOUTUBE_ID)}`;
 
     function showOverlay(message) {
       if (ytLoaded) return;
@@ -166,7 +166,7 @@
     }
 
     function loadYouTubeFallback() {
-      if (ytLoaded || !YOUTUBE_ID || YOUTUBE_ID === "kGxSh1YoIeQ") {
+      if (ytLoaded || !YOUTUBE_ID) {
         statusText.textContent = "Playback blocked. Use the link below.";
         overlay.classList.add("visible");
         return;
@@ -220,7 +220,6 @@
             loadYouTubeFallback();
           });
         } else {
-          // If play() didn't start it immediately, fall back to YouTube
           setTimeout(() => {
             if (video.paused) loadYouTubeFallback();
           }, 400);
