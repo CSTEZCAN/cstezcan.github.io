@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>9:16 Video</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-stage {
+      position: relative;
+      /* Fits the screen while strictly maintaining a 9:16 aspect ratio */
+      width: min(100vw, calc(100vh * 9 / 16));
+      height: min(100vh, calc(100vw * 16 / 9));
+      background-color: #000000;
+      overflow: hidden;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <main class="video-stage">
+    <!-- Replace "video.mp4" with your actual video filename in the repo -->
+    <video id="bgVideo" autoplay loop muted playsinline preload="auto">
+      <source src="video.mp4" type="video/mp4" />
+      Your browser does not support the HTML5 video tag.
+    </video>
+  </main>
+
+  <script>
+    // Fallback trigger in case a browser pauses autoplay on load
+    const video = document.getElementById('bgVideo');
+    video.play().catch(() => {});
+  </script>
+</body>
+</html>
