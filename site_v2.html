@@ -109,7 +109,7 @@
   <main class="video-stage">
     <!-- 1. Primary local MP4 -->
     <video id="bgVideo" autoplay loop muted playsinline preload="auto">
-      <source src="video.mp4" type="video/mp4" />
+      <source src="site.mp4" type="video/mp4" />
     </video>
 
     <!-- 2. Failsafe YouTube embed (loaded only when triggered) -->
@@ -131,7 +131,7 @@
       <a
         id="directYtLink"
         class="direct-yt-link"
-        href="https://www.youtube.com/watch?v=YOUR_YOUTUBE_VIDEO_ID"
+        href="https://www.youtube.com/shorts/kGxSh1YoIeQ"
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -141,7 +141,7 @@
   </main>
 
   <script>
-    const YOUTUBE_ID = "YOUR_YOUTUBE_VIDEO_ID"; // Replace with your YouTube video ID
+    const YOUTUBE_ID = "kGxSh1YoIeQ"; // Replace with your YouTube video ID
 
     const video = document.getElementById("bgVideo");
     const ytPlayer = document.getElementById("ytPlayer");
@@ -166,7 +166,7 @@
     }
 
     function loadYouTubeFallback() {
-      if (ytLoaded || !YOUTUBE_ID || YOUTUBE_ID === "YOUR_YOUTUBE_VIDEO_ID") {
+      if (ytLoaded || !YOUTUBE_ID || YOUTUBE_ID === "kGxSh1YoIeQ") {
         statusText.textContent = "Playback blocked. Use the link below.";
         overlay.classList.add("visible");
         return;
