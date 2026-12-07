@@ -19,38 +19,215 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     .video-stage {
       position: relative;
-      /* Fits the screen while strictly maintaining a 9:16 aspect ratio */
       width: min(100vw, calc(100vh * 9 / 16));
       height: min(100vh, calc(100vw * 16 / 9));
       background-color: #000000;
       overflow: hidden;
     }
 
-    video {
+    video,
+    iframe.yt-frame {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      border: 0;
       display: block;
+    }
+
+    video {
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    iframe.yt-frame {
+      z-index: 2;
+      display: none;
+    }
+
+    /* Center failsafe button */
+    .failsafe-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      padding: 20px;
+      text-align: center;
+    }
+
+    .failsafe-overlay.visible {
+      display: flex;
+    }
+
+    .center-play-btn {
+      width: 76px;
+      height: 76px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      background: rgba(20, 20, 20, 0.75);
+      color: #ffffff;
+      font-size: 28px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .center-play-btn:active {
+      transform: scale(0.96);
+    }
+
+    .failsafe-note {
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 13px;
+      max-width: 240px;
+    }
+
+    .direct-yt-link {
+      color: #ffffff;
+      font-size: 13px;
+      text-decoration: underline;
+      margin-top: 4px;
     }
   </style>
 </head>
 <body>
   <main class="video-stage">
-    <!-- Replace "video.mp4" with your actual video filename in the repo -->
+    <!-- 1. Primary local MP4 -->
     <video id="bgVideo" autoplay loop muted playsinline preload="auto">
       <source src="site.mp4" type="video/mp4" />
-      Your browser does not support the HTML5 video tag.
     </video>
+
+    <!-- 2. Failsafe YouTube embed (loaded only when triggered) -->
+    <iframe
+      id="ytPlayer"
+      class="yt-frame"
+      allow="autoplay; encrypted-media; picture-in-picture"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin"
+      title="Fallback Video"
+    ></iframe>
+
+    <!-- 3. Center tap failsafe -->
+    <div id="failsafeOverlay" class="failsafe-overlay" role="region" aria-label="Video playback failsafe">
+      <button id="centerPlayBtn" class="center-play-btn" type="button" aria-label="Play video">
+        &#9658;
+      </button>
+      <div id="failsafeStatus" class="failsafe-note">Tap to play video</div>
+      <a
+        id="directYtLink"
+        class="direct-yt-link"
+        href="https://www.youtube.com/shorts/kGxSh1YoIeQ"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open on YouTube
+      </a>
+    </div>
   </main>
 
   <script>
-    // Fallback trigger in case a browser pauses autoplay on load
-    const video = document.getElementById('bgVideo');
-    video.play().catch(() => {});
+    const YOUTUBE_ID = "kGxSh1YoIeQ";
+
+    const video = document.getElementById("bgVideo");
+    const ytPlayer = document.getElementById("ytPlayer");
+    const overlay = document.getElementById("failsafeOverlay");
+    const centerBtn = document.getElementById("centerPlayBtn");
+    const statusText = document.getElementById("failsafeStatus");
+    const directYtLink = document.getElementById("directYtLink");
+
+    let localAttemptedAfterTap = false;
+    let ytLoaded = false;
+
+    directYtLink.href = `https://www.youtube.com/shorts/${encodeURIComponent(YOUTUBE_ID)}`;
+
+    function showOverlay(message) {
+      if (ytLoaded) return;
+      if (message) statusText.textContent = message;
+      overlay.classList.add("visible");
+    }
+
+    function hideOverlay() {
+      overlay.classList.remove("visible");
+    }
+
+    function loadYouTubeFallback() {
+      if (ytLoaded || !YOUTUBE_ID) {
+        statusText.textContent = "Playback blocked. Use the link below.";
+        overlay.classList.add("visible");
+        return;
+      }
+      ytLoaded = true;
+      video.pause();
+      video.style.display = "none";
+      overlay.classList.remove("visible");
+
+      const params = new URLSearchParams({
+        autoplay: "1",
+        mute: "1",
+        playsinline: "1",
+        loop: "1",
+        playlist: YOUTUBE_ID,
+        rel: "0"
+      });
+
+      ytPlayer.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(YOUTUBE_ID)}?${params.toString()}`;
+      ytPlayer.style.display = "block";
+    }
+
+    // Initial autoplay check
+    const initialPlay = video.play();
+    if (initialPlay && typeof initialPlay.then === "function") {
+      initialPlay.catch(() => {
+        showOverlay("Autoplay blocked. Tap to play.");
+      });
+    }
+
+    // If still not playing shortly after load (common in strict/Lockdown modes), show center button
+    setTimeout(() => {
+      if (!ytLoaded && (video.paused || video.readyState === 0)) {
+        showOverlay("Tap to load video");
+      }
+    }, 1500);
+
+    video.addEventListener("playing", hideOverlay);
+    video.addEventListener("error", () => {
+      showOverlay("Local video unavailable. Tap for YouTube.");
+    });
+
+    centerBtn.addEventListener("click", () => {
+      if (!localAttemptedAfterTap) {
+        localAttemptedAfterTap = true;
+        const p = video.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            hideOverlay();
+          }).catch(() => {
+            loadYouTubeFallback();
+          });
+        } else {
+          setTimeout(() => {
+            if (video.paused) loadYouTubeFallback();
+          }, 400);
+        }
+      } else {
+        loadYouTubeFallback();
+      }
+    });
   </script>
 </body>
 </html>
