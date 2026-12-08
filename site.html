@@ -107,10 +107,8 @@
 </head>
 <body>
   <main class="video-stage">
-    <!-- 1. Primary local MP4 -->
-    <video id="bgVideo" autoplay loop muted playsinline preload="auto">
-      <source src="site.mp4" type="video/mp4" />
-    </video>
+    <!-- 1. Primary local MP4 (source is assigned dynamically by script) -->
+    <video id="bgVideo" autoplay loop muted playsinline preload="auto"></video>
 
     <!-- 2. Failsafe YouTube embed (loaded only when triggered) -->
     <iframe
@@ -141,7 +139,23 @@
   </main>
 
   <script>
-    const YOUTUBE_ID = "kGxSh1YoIeQ";
+    // Add more entries here as you upload site3.mp4, site4.mp4, etc.
+    const VIDEOS = [
+      { src: "site.mp4", youtubeId: "kGxSh1YoIeQ" },
+      { src: "site2.mp4", youtubeId: "OeXZh65iWNA" }
+    ];
+
+    // Time-seeded + random pick so it varies naturally across loads
+    function pickVideo(list) {
+      if (!list.length) return { src: "site.mp4", youtubeId: "" };
+      const timeSeed = Math.floor(Date.now() / 1000);
+      const jitter = Math.floor(Math.random() * list.length);
+      const index = (timeSeed + jitter) % list.length;
+      return list[index];
+    }
+
+    const chosen = pickVideo(VIDEOS);
+    const YOUTUBE_ID = chosen.youtubeId;
 
     const video = document.getElementById("bgVideo");
     const ytPlayer = document.getElementById("ytPlayer");
@@ -153,7 +167,20 @@
     let localAttemptedAfterTap = false;
     let ytLoaded = false;
 
-    directYtLink.href = `https://www.youtube.com/shorts/${encodeURIComponent(YOUTUBE_ID)}`;
+    // Configure local video source
+    const sourceEl = document.createElement("source");
+    sourceEl.src = chosen.src;
+    sourceEl.type = "video/mp4";
+    video.appendChild(sourceEl);
+    video.load();
+
+    // Update fallback link if a YouTube ID is set; otherwise keep default or hide
+    if (YOUTUBE_ID) {
+      directYtLink.href = `https://www.youtube.com/shorts/${encodeURIComponent(YOUTUBE_ID)}`;
+      directYtLink.style.display = "inline";
+    } else {
+      directYtLink.style.display = "none";
+    }
 
     function showOverlay(message) {
       if (ytLoaded) return;
@@ -167,7 +194,9 @@
 
     function loadYouTubeFallback() {
       if (ytLoaded || !YOUTUBE_ID) {
-        statusText.textContent = "Playback blocked. Use the link below.";
+        statusText.textContent = YOUTUBE_ID
+          ? "Playback blocked. Use the link below."
+          : "Tap again to retry local video.";
         overlay.classList.add("visible");
         return;
       }
@@ -206,7 +235,7 @@
 
     video.addEventListener("playing", hideOverlay);
     video.addEventListener("error", () => {
-      showOverlay("Local video unavailable. Tap for YouTube.");
+      showOverlay(YOUTUBE_ID ? "Local video unavailable. Tap for YouTube." : "Local video unavailable.");
     });
 
     centerBtn.addEventListener("click", () => {
