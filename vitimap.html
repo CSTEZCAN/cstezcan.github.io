@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ViTiMAP · Fast KML Viewer</title>
+  <link
+    id="leaflet-css"
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body, #map {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background: #090e14;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Minimal floating top-left pill bar */
+    .pillbar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(10, 16, 24, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      max-width: calc(100vw - 20px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .pillbar::-webkit-scrollbar { display: none; }
+
+    .pill-count {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e2e8f0;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .pill-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .pill-btn.active {
+      background: #10b981;
+      color: #052e16;
+    }
+
+    /* Drag-and-drop overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(16, 185, 129, 0.18);
+      border: 3px dashed #34d399;
+      backdrop-filter: blur(4px);
+      color: #ecfdf5;
+      font-size: 18px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .drop-overlay.show { display: flex; }
+
+    /* Compact toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 1500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(10, 16, 24, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Dark popup */
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      background: rgba(10, 16, 24, 0.96);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+    }
+    .popup-title { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+    .popup-row { font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+    .popup-brand { margin-top: 5px; font-size: 10px; color: #34d399; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="pillbar" role="toolbar" aria-label="ViTiMAP controls">
+    <span id="pill-count" class="pill-count">0 pts</span>
+    <button id="btn-load" type="button" class="pill-btn">Load KML/KMZ</button>
+    <button id="btn-labels" type="button" class="pill-btn" aria-pressed="false">Labels</button>
+    <button id="btn-heat" type="button" class="pill-btn" aria-pressed="false">Heat</button>
+    <button id="btn-fit" type="button" class="pill-btn">Fit</button>
+  </div>
+
+  <input id="file-input" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz" hidden />
+
+  <div id="drop-overlay" class="drop-overlay">Drop .kml or .kmz to view</div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    if (typeof L === 'undefined') {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
+      s.async = false;
+      document.head.appendChild(s);
+      const css = document.getElementById('leaflet-css');
+      if (css) css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css';
+    }
+  </script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
+  <script src="https://unpkg.com/fflate@0.8.2/umd/index.js" crossorigin=""></script>
+
+  <script>
+    /**
+     * Embedded KML points from the provided KML document (complete Placemarks).
+     */
+    const EMBEDDED_KML_POINTS = [
+      { name: "17", lat: 46.10764449999999, lon: 13.39219819999998, val: 17, color: "#44ff00" },
+      { name: "12", lat: 46.10764449999999, lon: 13.39219829999998, val: 12, color: "#aaff00" },
+      { name: "6", lat: 46.1076466, lon: 13.39219739999999, val: 6, color: "#ffaa00" },
+      { name: "2", lat: 46.10765470000003, lon: 13.39219470000001, val: 2, color: "#ff2200" },
+      { name: "5", lat: 46.107665, lon: 13.39219190000001, val: 5, color: "#ff6600" },
+      { name: "11", lat: 46.10767479999998, lon: 13.39218859999998, val: 11, color: "#eeff00" },
+      { name: "6", lat: 46.1076837, lon: 13.39218629999999, val: 6, color: "#ffaa00" },
+      { name: "12", lat: 46.10769310000001, lon: 13.39218489999999, val: 12, color: "#aaff00" },
+      { name: "6", lat: 46.10770080000001, lon: 13.39218329999998, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.10770710000001, lon: 13.3921821, val: 0, color: "#ff0000" },
+      { name: "1", lat: 46.10771600000002, lon: 13.39218089999998, val: 1, color: "#ff0000" },
+      { name: "15", lat: 46.1077239, lon: 13.39217909999999, val: 15, color: "#88ff00" },
+      { name: "13", lat: 46.10773190000003, lon: 13.39217700000002, val: 13, color: "#aaff00" },
+      { name: "20", lat: 46.10774069999999, lon: 13.39217650000002, val: 20, color: "#00ff00" },
+      { name: "12", lat: 46.10774860000001, lon: 13.3921748, val: 12, color: "#aaff00" },
+      { name: "3", lat: 46.10775690000001, lon: 13.39217329999999, val: 3, color: "#ff2200" },
+      { name: "19", lat: 46.10776389999999, lon: 13.39217260000002, val: 19, color: "#00ff00" },
+      { name: "11", lat: 46.1077707, lon: 13.39217120000002, val: 11, color: "#eeff00" },
+      { name: "20", lat: 46.10777879999999, lon: 13.3921695, val: 20, color: "#00ff00" },
+      { name: "10", lat: 46.10778759999999, lon: 13.39216870000001, val: 10, color: "#eeff00" },
+      { name: "15", lat: 46.1077973, lon: 13.39216670000001, val: 15, color: "#88ff00" },
+      { name: "14", lat: 46.10780660000001, lon: 13.39216490000002, val: 14, color: "#88ff00" },
+      { name: "5", lat: 46.10781489999998, lon: 13.3921628, val: 5, color: "#ff6600" },
+      { name: "1", lat: 46.10782259999998, lon: 13.39216190000001, val: 1, color: "#ff0000" },
+      { name: "3", lat: 46.10783040000002, lon: 13.3921603, val: 3, color: "#ff2200" },
+      { name: "20", lat: 46.10783819999999, lon: 13.39215949999997, val: 20, color: "#00ff00" },
+      { name: "18", lat: 46.1078442, lon: 13.39215949999997, val: 18, color: "#00ff00" },
+      { name: "15", lat: 46.10785129999999, lon: 13.39215820000002, val: 15, color: "#88ff00" },
+      { name: "10", lat: 46.1078596, lon: 13.392157, val: 10, color: "#eeff00" },
+      { name: "6", lat: 46.10786890000001, lon: 13.39215569999998, val: 6, color: "#ffaa00" },
+      { name: "2", lat: 46.10787810000001, lon: 13.39215440000003, val: 2, color: "#ff2200" },
+      { name: "17", lat: 46.10788799999999, lon: 13.39215289999999, val: 17, color: "#44ff00" },
+      { name: "2", lat: 46.10789800000002, lon: 13.39215139999998, val: 2, color: "#ff2200" },
+      { name: "1", lat: 46.1079079, lon: 13.39214989999998, val: 1, color: "#ff0000" },
+      { name: "16", lat: 46.10791720000001, lon: 13.3921483, val: 16, color: "#44ff00" },
+      { name: "1", lat: 46.10792669999999, lon: 13.39214640000001, val: 1, color: "#ff0000" },
+      { name: "12", lat: 46.10793619999998, lon: 13.39214479999999, val: 12, color: "#aaff00" },
+      { name: "14", lat: 46.10794639999999, lon: 13.39214329999999, val: 14, color: "#88ff00" },
+      { name: "17", lat: 46.1079562, lon: 13.392141, val: 17, color: "#44ff00" },
+      { name: "20", lat: 46.1079664, lon: 13.3921395, val: 20, color: "#00ff00" },
+      { name: "5", lat: 46.10797730000002, lon: 13.3921376, val: 5, color: "#ff6600" },
+      { name: "16", lat: 46.10798749999999, lon: 13.39213549999998, val: 16, color: "#44ff00" },
+      { name: "13", lat: 46.10799660000002, lon: 13.39213359999999, val: 13, color: "#aaff00" },
+      { name: "19", lat: 46.10800529999998, lon: 13.3921333, val: 19, color: "#00ff00" },
+      { name: "14", lat: 46.10801340000001, lon: 13.39213219999999, val: 14, color: "#88ff00" },
+      { name: "20", lat: 46.10802230000003, lon: 13.39213110000002, val: 20, color: "#00ff00" },
+      { name: "7", lat: 46.10803129999998, lon: 13.39212960000001, val: 7, color: "#ffaa00" },
+      { name: "16", lat: 46.10804180000001, lon: 13.39212820000002, val: 16, color: "#44ff00" },
+      { name: "13", lat: 46.10805440000001, lon: 13.392127, val: 13, color: "#aaff00" },
+      { name: "0", lat: 46.10806750000001, lon: 13.3921246, val: 0, color: "#ff0000" },
+      { name: "4", lat: 46.10808100000001, lon: 13.39212290000002, val: 4, color: "#ff6600" },
+      { name: "4", lat: 46.10809329999999, lon: 13.39212199999999, val: 4, color: "#ff6600" },
+      { name: "11", lat: 46.10810570000002, lon: 13.39212000000002, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10811739999998, lon: 13.39211769999999, val: 18, color: "#00ff00" },
+      { name: "1", lat: 46.10812880000001, lon: 13.39211610000002, val: 1, color: "#ff0000" },
+      { name: "19", lat: 46.10814049999998, lon: 13.39211410000001, val: 19, color: "#00ff00" },
+      { name: "4", lat: 46.10815209999998, lon: 13.39211189999999, val: 4, color: "#ff6600" },
+      { name: "2", lat: 46.10816360000001, lon: 13.3921101, val: 2, color: "#ff2200" },
+      { name: "8", lat: 46.10817349999999, lon: 13.39210829999997, val: 8, color: "#ffcc00" },
+      { name: "14", lat: 46.10818410000003, lon: 13.39210639999997, val: 14, color: "#88ff00" },
+      { name: "9", lat: 46.10819470000003, lon: 13.3921048, val: 9, color: "#ffcc00" },
+      { name: "7", lat: 46.10820410000001, lon: 13.39210299999997, val: 7, color: "#ffaa00" },
+      { name: "15", lat: 46.10821359999999, lon: 13.39210170000003, val: 15, color: "#88ff00" },
+      { name: "14", lat: 46.10822319999998, lon: 13.3921004, val: 14, color: "#88ff00" },
+      { name: "8", lat: 46.10823239999999, lon: 13.39209889999999, val: 8, color: "#ffcc00" },
+      { name: "3", lat: 46.1082431, lon: 13.3920975, val: 3, color: "#ff2200" },
+      { name: "3", lat: 46.10825299999998, lon: 13.39209599999999, val: 3, color: "#ff2200" },
+      { name: "9", lat: 46.10826370000002, lon: 13.3920941, val: 9, color: "#ffcc00" },
+      { name: "16", lat: 46.1082746, lon: 13.3920922, val: 16, color: "#44ff00" },
+      { name: "8", lat: 46.10828609999999, lon: 13.39209019999999, val: 8, color: "#ffcc00" },
+      { name: "19", lat: 46.10829799999998, lon: 13.39208850000001, val: 19, color: "#00ff00" },
+      { name: "1", lat: 46.10830859999998, lon: 13.39208660000001, val: 1, color: "#ff0000" },
+      { name: "1", lat: 46.1083185, lon: 13.39208479999999, val: 1, color: "#ff0000" },
+      { name: "2", lat: 46.10832840000002, lon: 13.39208379999998, val: 2, color: "#ff2200" },
+      { name: "14", lat: 46.10833819999999, lon: 13.39208149999999, val: 14, color: "#88ff00" },
+      { name: "20", lat: 46.108349, lon: 13.39207999999999, val: 20, color: "#00ff00" },
+      { name: "14", lat: 46.10836010000001, lon: 13.39207849999998, val: 14, color: "#88ff00" },
+      { name: "4", lat: 46.1083703, lon: 13.39207780000001, val: 4, color: "#ff6600" },
+      { name: "20", lat: 46.10838090000001, lon: 13.39207609999999, val: 20, color: "#00ff00" },
+      { name: "16", lat: 46.10839060000001, lon: 13.39207410000002, val: 16, color: "#44ff00" },
+      { name: "14", lat: 46.1084006, lon: 13.39207229999999, val: 14, color: "#88ff00" },
+      { name: "3", lat: 46.10840999999998, lon: 13.39207020000002, val: 3, color: "#ff2200" },
+      { name: "3", lat: 46.10841970000002, lon: 13.3920681, val: 3, color: "#ff2200" },
+      { name: "8", lat: 46.10842999999999, lon: 13.3920661, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.1084412, lon: 13.39206440000002, val: 9, color: "#ffcc00" },
+      { name: "11", lat: 46.10845290000001, lon: 13.39206290000001, val: 11, color: "#eeff00" },
+      { name: "17", lat: 46.10846400000001, lon: 13.39206060000002, val: 17, color: "#44ff00" },
+      { name: "1", lat: 46.10847569999998, lon: 13.3920594, val: 1, color: "#ff0000" },
+      { name: "3", lat: 46.10848649999999, lon: 13.39205770000002, val: 3, color: "#ff2200" },
+      { name: "14", lat: 46.10849659999999, lon: 13.392057, val: 14, color: "#88ff00" },
+      { name: "8", lat: 46.10850579999999, lon: 13.39205670000002, val: 8, color: "#ffcc00" },
+      { name: "15", lat: 46.10851549999999, lon: 13.39205589999999, val: 15, color: "#88ff00" },
+      { name: "14", lat: 46.10852499999998, lon: 13.39205489999999, val: 14, color: "#88ff00" },
+      { name: "14", lat: 46.1085339, lon: 13.39205340000003, val: 14, color: "#88ff00" },
+      { name: "12", lat: 46.10854399999999, lon: 13.39205149999999, val: 12, color: "#aaff00" },
+      { name: "5", lat: 46.10855440000001, lon: 13.39204959999999, val: 5, color: "#ff6600" },
+      { name: "2", lat: 46.10856400000001, lon: 13.3920483, val: 2, color: "#ff2200" },
+      { name: "10", lat: 46.1085721, lon: 13.39204769999999, val: 10, color: "#eeff00" },
+      { name: "20", lat: 46.10857969999999, lon: 13.39204649999997, val: 20, color: "#00ff00" },
+      { name: "18", lat: 46.1085876, lon: 13.39204559999998, val: 18, color: "#00ff00" },
+      { name: "13", lat: 46.10859669999999, lon: 13.39204400000001, val: 13, color: "#aaff00" },
+      { name: "11", lat: 46.10860660000002, lon: 13.3920425, val: 11, color: "#eeff00" },
+      { name: "3", lat: 46.10861670000001, lon: 13.39204110000001, val: 3, color: "#ff2200" },
+      { name: "8", lat: 46.10862689999998, lon: 13.39203970000001, val: 8, color: "#ffcc00" },
+      { name: "8", lat: 46.10863600000001, lon: 13.39203850000003, val: 8, color: "#ffcc00" },
+      { name: "3", lat: 46.10864670000002, lon: 13.39203649999999, val: 3, color: "#ff2200" },
+      { name: "19", lat: 46.1086572, lon: 13.39203509999999, val: 19, color: "#00ff00" },
+      { name: "0", lat: 46.10866749999998, lon: 13.3920338, val: 0, color: "#ff0000" },
+      { name: "20", lat: 46.10867730000003, lon: 13.39203209999998, val: 20, color: "#00ff00" },
+      { name: "10", lat: 46.1086866, lon: 13.39203060000002, val: 10, color: "#eeff00" },
+      { name: "7", lat: 46.10869719999999, lon: 13.392029, val: 7, color: "#ffaa00" },
+      { name: "5", lat: 46.10870719999998, lon: 13.39202720000002, val: 5, color: "#ff6600" },
+      { name: "8", lat: 46.10871829999999, lon: 13.39202520000001, val: 8, color: "#ffcc00" },
+      { name: "2", lat: 46.10872929999998, lon: 13.39202380000001, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.10873959999999, lon: 13.39202130000001, val: 18, color: "#00ff00" },
+      { name: "17", lat: 46.10875060000002, lon: 13.39201900000002, val: 17, color: "#44ff00" },
+      { name: "4", lat: 46.10876129999998, lon: 13.39201700000001, val: 4, color: "#ff6600" },
+      { name: "6", lat: 46.10877170000001, lon: 13.39201520000002, val: 6, color: "#ffaa00" },
+      { name: "20", lat: 46.10878059999998, lon: 13.39201450000001, val: 20, color: "#00ff00" },
+      { name: "16", lat: 46.10875369999999, lon: 13.39202570000001, val: 16, color: "#44ff00" },
+      { name: "7", lat: 46.10875369999999, lon: 13.39202570000001, val: 7, color: "#ffaa00" },
+      { name: "6", lat: 46.10875350000002, lon: 13.39202570000001, val: 6, color: "#ffaa00" },
+      { name: "1", lat: 46.10875369999999, lon: 13.39202579999998, val: 1, color: "#ff0000" },
+      { name: "2", lat: 46.1087527, lon: 13.3920256, val: 2, color: "#ff2200" },
+      { name: "3", lat: 46.10874969999998, lon: 13.3920256, val: 3, color: "#ff2200" },
+      { name: "2", lat: 46.10874530000002, lon: 13.392026, val: 2, color: "#ff2200" },
+      { name: "4", lat: 46.1087388, lon: 13.39202679999998, val: 4, color: "#ff6600" },
+      { name: "14", lat: 46.10873219999998, lon: 13.3920285, val: 14, color: "#88ff00" },
+      { name: "4", lat: 46.1087253, lon: 13.3920294, val: 4, color: "#ff6600" },
+      { name: "15", lat: 46.10871869999998, lon: 13.39203060000002, val: 15, color: "#88ff00" },
+      { name: "5", lat: 46.10871349999999, lon: 13.39203159999998, val: 5, color: "#ff6600" },
+      { name: "12", lat: 46.10870649999997, lon: 13.39203300000002, val: 12, color: "#aaff00" },
+      { name: "6", lat: 46.1086991, lon: 13.3920338, val: 6, color: "#ffaa00" },
+      { name: "12", lat: 46.1086914, lon: 13.39203490000001, val: 12, color: "#aaff00" },
+      { name: "12", lat: 46.10868390000002, lon: 13.39203599999998, val: 12, color: "#aaff00" },
+      { name: "13", lat: 46.1086769, lon: 13.39203739999998, val: 13, color: "#aaff00" },
+      { name: "5", lat: 46.10866999999998, lon: 13.39203879999998, val: 5, color: "#ff6600" },
+      { name: "8", lat: 46.1086634, lon: 13.39204, val: 8, color: "#ffcc00" },
+      { name: "17", lat: 46.10865490000001, lon: 13.39204179999999, val: 17, color: "#44ff00" },
+      { name: "7", lat: 46.1086474, lon: 13.39204319999998, val: 7, color: "#ffaa00" },
+      { name: "2", lat: 46.10864000000002, lon: 13.39204429999999, val: 2, color: "#ff2200" },
+      { name: "0", lat: 46.1086325, lon: 13.39204559999998, val: 0, color: "#ff0000" },
+      { name: "7", lat: 46.10862490000001, lon: 13.39204669999999, val: 7, color: "#ffaa00" },
+      { name: "4", lat: 46.1086171, lon: 13.3920478, val: 4, color: "#ff6600" },
+      { name: "11", lat: 46.10860969999999, lon: 13.3920492, val: 11, color: "#eeff00" },
+      { name: "20", lat: 46.10860460000001, lon: 13.39205000000002, val: 20, color: "#00ff00" },
+      { name: "10", lat: 46.10860099999999, lon: 13.3920507, val: 10, color: "#eeff00" },
+      { name: "20", lat: 46.10859650000002, lon: 13.39205179999997, val: 20, color: "#00ff00" },
+      { name: "9", lat: 46.10859129999999, lon: 13.39205229999997, val: 9, color: "#ffcc00" },
+      { name: "15", lat: 46.1085837, lon: 13.39205379999998, val: 15, color: "#88ff00" },
+      { name: "19", lat: 46.10857529999998, lon: 13.39205560000001, val: 19, color: "#00ff00" },
+      { name: "1", lat: 46.10856890000002, lon: 13.39205679999999, val: 1, color: "#ff0000" },
+      { name: "10", lat: 46.10856319999998, lon: 13.39205770000002, val: 10, color: "#eeff00" },
+      { name: "0", lat: 46.10855870000001, lon: 13.39205820000002, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.10855370000004, lon: 13.39205850000001, val: 10, color: "#eeff00" },
+      { name: "2", lat: 46.1085484, lon: 13.39205929999999, val: 2, color: "#ff2200" },
+      { name: "13", lat: 46.10854349999999, lon: 13.39206010000002, val: 13, color: "#aaff00" },
+      { name: "13", lat: 46.10853819999999, lon: 13.3920618, val: 13, color: "#aaff00" },
+      { name: "7", lat: 46.10853189999999, lon: 13.39206330000001, val: 7, color: "#ffaa00" },
+      { name: "17", lat: 46.10852569999999, lon: 13.39206480000001, val: 17, color: "#44ff00" },
+      { name: "0", lat: 46.10852129999999, lon: 13.39206580000001, val: 0, color: "#ff0000" },
+      { name: "7", lat: 46.1085171, lon: 13.39206640000002, val: 7, color: "#ffaa00" },
+      { name: "4", lat: 46.10851280000001, lon: 13.39206699999999, val: 4, color: "#ff6600" },
+      { name: "8", lat: 46.10850779999999, lon: 13.39206820000001, val: 8, color: "#ffcc00" },
+      { name: "13", lat: 46.10850070000001, lon: 13.39206979999998, val: 13, color: "#aaff00" },
+      { name: "0", lat: 46.10849459999998, lon: 13.39207060000001, val: 0, color: "#ff0000" },
+      { name: "12", lat: 46.10848680000002, lon: 13.3920714, val: 12, color: "#aaff00" },
+      { name: "1", lat: 46.10847910000002, lon: 13.39207219999998, val: 1, color: "#ff0000" },
+      { name: "3", lat: 46.10847159999999, lon: 13.39207350000001, val: 3, color: "#ff2200" },
+      { name: "9", lat: 46.10846370000002, lon: 13.39207500000001, val: 9, color: "#ffcc00" },
+      { name: "7", lat: 46.10845589999997, lon: 13.3920772, val: 7, color: "#ffaa00" },
+      { name: "15", lat: 46.10844910000002, lon: 13.39207859999999, val: 15, color: "#88ff00" },
+      { name: "7", lat: 46.1084432, lon: 13.39207949999999, val: 7, color: "#ffaa00" },
+      { name: "8", lat: 46.10843769999999, lon: 13.3920806, val: 8, color: "#ffcc00" },
+      { name: "15", lat: 46.108431, lon: 13.3920816, val: 15, color: "#88ff00" },
+      { name: "14", lat: 46.10842250000001, lon: 13.39208289999999, val: 14, color: "#88ff00" },
+      { name: "8", lat: 46.10841400000002, lon: 13.39208460000001, val: 8, color: "#ffcc00" },
+      { name: "11", lat: 46.10840410000001, lon: 13.39208569999998, val: 11, color: "#eeff00" },
+      { name: "2", lat: 46.10839780000001, lon: 13.39208660000001, val: 2, color: "#ff2200" },
+      { name: "13", lat: 46.10839140000004, lon: 13.39208750000001, val: 13, color: "#aaff00" },
+      { name: "1", lat: 46.10838630000001, lon: 13.3920889, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.10838139999997, lon: 13.39208999999998, val: 18, color: "#00ff00" },
+      { name: "2", lat: 46.1083765, lon: 13.3920912, val: 2, color: "#ff2200" },
+      { name: "3", lat: 46.10837059999999, lon: 13.3920922, val: 3, color: "#ff2200" },
+      { name: "6", lat: 46.10836470000002, lon: 13.39209349999999, val: 6, color: "#ffaa00" },
+      { name: "17", lat: 46.1083586, lon: 13.39209450000003, val: 17, color: "#44ff00" },
+      { name: "7", lat: 46.1083519, lon: 13.39209570000001, val: 7, color: "#ffaa00" },
+      { name: "7", lat: 46.1083446, lon: 13.39209649999999, val: 7, color: "#ffaa00" },
+      { name: "17", lat: 46.10833719999999, lon: 13.39209789999999, val: 17, color: "#44ff00" },
+      { name: "9", lat: 46.1083291, lon: 13.39209960000001, val: 9, color: "#ffcc00" },
+      { name: "13", lat: 46.1083205, lon: 13.39210159999998, val: 13, color: "#aaff00" },
+      { name: "1", lat: 46.10831239999997, lon: 13.39210340000001, val: 1, color: "#ff0000" },
+      { name: "19", lat: 46.10830460000001, lon: 13.39210510000003, val: 19, color: "#00ff00" },
+      { name: "11", lat: 46.10829760000003, lon: 13.3921067, val: 11, color: "#eeff00" },
+      { name: "12", lat: 46.10828970000001, lon: 13.39210780000001, val: 12, color: "#aaff00" },
+      { name: "11", lat: 46.10828259999999, lon: 13.3921086, val: 11, color: "#eeff00" },
+      { name: "11", lat: 46.1082765, lon: 13.39210999999999, val: 11, color: "#eeff00" },
+      { name: "13", lat: 46.10826959999999, lon: 13.39211169999997, val: 13, color: "#aaff00" },
+      { name: "14", lat: 46.10826160000001, lon: 13.3921135, val: 14, color: "#88ff00" },
+      { name: "6", lat: 46.1082547, lon: 13.3921149, val: 6, color: "#ffaa00" },
+      { name: "5", lat: 46.10824670000001, lon: 13.39211599999997, val: 5, color: "#ff6600" },
+      { name: "19", lat: 46.1082389, lon: 13.3921173, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.1082311, lon: 13.39211909999999, val: 17, color: "#44ff00" },
+      { name: "14", lat: 46.10822360000002, lon: 13.39212030000001, val: 14, color: "#88ff00" },
+      { name: "11", lat: 46.1082147, lon: 13.3921212, val: 11, color: "#eeff00" },
+      { name: "9", lat: 46.10820669999998, lon: 13.39212230000001, val: 9, color: "#ffcc00" },
+      { name: "11", lat: 46.10819750000002, lon: 13.39212340000002, val: 11, color: "#eeff00" },
+      { name: "0", lat: 46.10818820000001, lon: 13.39212449999999, val: 0, color: "#ff0000" },
+      { name: "20", lat: 46.1081774, lon: 13.39212530000002, val: 20, color: "#00ff00" },
+      { name: "7", lat: 46.10816750000001, lon: 13.39212679999998, val: 7, color: "#ffaa00" },
+      { name: "10", lat: 46.10815830000001, lon: 13.392128, val: 10, color: "#eeff00" },
+      { name: "20", lat: 46.10815170000003, lon: 13.39212919999998, val: 20, color: "#00ff00" },
+      { name: "3", lat: 46.1081441, lon: 13.39213029999999, val: 3, color: "#ff2200" },
+      { name: "15", lat: 46.1081373, lon: 13.39213159999998, val: 15, color: "#88ff00" },
+      { name: "12", lat: 46.10813020000001, lon: 13.3921333, val: 12, color: "#aaff00" },
+      { name: "4", lat: 46.10812369999999, lon: 13.3921347, val: 4, color: "#ff6600" },
+      { name: "14", lat: 46.10811669999997, lon: 13.39213559999999, val: 14, color: "#88ff00" },
+      { name: "8", lat: 46.1081088, lon: 13.39213680000001, val: 8, color: "#ffcc00" },
+      { name: "10", lat: 46.10809880000001, lon: 13.39213799999999, val: 10, color: "#eeff00" },
+      { name: "10", lat: 46.10809, lon: 13.3921391, val: 10, color: "#eeff00" },
+      { name: "10", lat: 46.10808059999998, lon: 13.39214089999999, val: 10, color: "#eeff00" },
+      { name: "17", lat: 46.10807230000001, lon: 13.39214169999998, val: 17, color: "#44ff00" },
+      { name: "5", lat: 46.10806500000001, lon: 13.39214279999999, val: 5, color: "#ff6600" },
+      { name: "20", lat: 46.10805920000001, lon: 13.39214379999999, val: 20, color: "#00ff00" },
+      { name: "18", lat: 46.10805409999998, lon: 13.39214469999999, val: 18, color: "#00ff00" },
+      { name: "9", lat: 46.1080494, lon: 13.39214519999999, val: 9, color: "#ffcc00" },
+      { name: "15", lat: 46.1080437, lon: 13.39214609999998, val: 15, color: "#88ff00" },
+      { name: "6", lat: 46.10803820000002, lon: 13.39214650000002, val: 6, color: "#ffaa00" },
+      { name: "1", lat: 46.10803099999999, lon: 13.39214699999998, val: 1, color: "#ff0000" },
+      { name: "8", lat: 46.1080249, lon: 13.39214759999999, val: 8, color: "#ffcc00" },
+      { name: "4", lat: 46.10801839999999, lon: 13.39214910000003, val: 4, color: "#ff6600" },
+      { name: "1", lat: 46.1080104, lon: 13.3921502, val: 1, color: "#ff0000" },
+      { name: "2", lat: 46.10800190000002, lon: 13.39215239999998, val: 2, color: "#ff2200" },
+      { name: "10", lat: 46.1079939, lon: 13.3921535, val: 10, color: "#eeff00" },
+      { name: "0", lat: 46.10798590000002, lon: 13.392155, val: 0, color: "#ff0000" },
+      { name: "20", lat: 46.1079798, lon: 13.39215589999999, val: 20, color: "#00ff00" },
+      { name: "1", lat: 46.1079741, lon: 13.39215719999998, val: 1, color: "#ff0000" },
+      { name: "12", lat: 46.10796800000001, lon: 13.39215829999999, val: 12, color: "#aaff00" },
+      { name: "16", lat: 46.10796239999999, lon: 13.39215910000002, val: 16, color: "#44ff00" },
+      { name: "0", lat: 46.10795659999999, lon: 13.39216019999999, val: 0, color: "#ff0000" },
+      { name: "1", lat: 46.10795079999999, lon: 13.39216119999999, val: 1, color: "#ff0000" },
+      { name: "3", lat: 46.10794329999997, lon: 13.39216250000002, val: 3, color: "#ff2200" },
+      { name: "6", lat: 46.10793469999998, lon: 13.39216350000002, val: 6, color: "#ffaa00" },
+      { name: "10", lat: 46.10792590000001, lon: 13.39216440000002, val: 10, color: "#eeff00" },
+      { name: "14", lat: 46.10791620000001, lon: 13.39216599999999, val: 14, color: "#88ff00" },
+      { name: "11", lat: 46.1079075, lon: 13.39216690000002, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10789859999998, lon: 13.39216799999999, val: 18, color: "#00ff00" },
+      { name: "5", lat: 46.10789080000002, lon: 13.39216930000002, val: 5, color: "#ff6600" },
+      { name: "13", lat: 46.10788310000002, lon: 13.39217, val: 13, color: "#aaff00" },
+      { name: "9", lat: 46.1078742, lon: 13.39217150000001, val: 9, color: "#ffcc00" },
+      { name: "12", lat: 46.10786659999998, lon: 13.39217229999999, val: 12, color: "#aaff00" },
+      { name: "12", lat: 46.10785930000002, lon: 13.3921729, val: 12, color: "#aaff00" },
+      { name: "0", lat: 46.10785260000002, lon: 13.3921743, val: 0, color: "#ff0000" },
+      { name: "12", lat: 46.10784580000001, lon: 13.39217509999998, val: 12, color: "#aaff00" },
+      { name: "8", lat: 46.10783900000001, lon: 13.3921758, val: 8, color: "#ffcc00" },
+      { name: "5", lat: 46.10783320000002, lon: 13.39217659999999, val: 5, color: "#ff6600" },
+      { name: "2", lat: 46.10782749999998, lon: 13.39217799999998, val: 2, color: "#ff2200" },
+      { name: "7", lat: 46.10782060000001, lon: 13.3921792, val: 7, color: "#ffaa00" },
+      { name: "9", lat: 46.1078138, lon: 13.39218049999999, val: 9, color: "#ffcc00" },
+      { name: "2", lat: 46.107805, lon: 13.39218270000001, val: 2, color: "#ff2200" },
+      { name: "5", lat: 46.10779650000001, lon: 13.39218439999999, val: 5, color: "#ff6600" },
+      { name: "7", lat: 46.10778779999998, lon: 13.39218560000001, val: 7, color: "#ffaa00" },
+      { name: "11", lat: 46.1077789, lon: 13.39218769999999, val: 11, color: "#eeff00" },
+      { name: "2", lat: 46.1077698, lon: 13.3921893, val: 2, color: "#ff2200" },
+      { name: "8", lat: 46.107764, lon: 13.39219019999999, val: 8, color: "#ffcc00" },
+      { name: "19", lat: 46.10775870000001, lon: 13.3921912, val: 19, color: "#00ff00" },
+      { name: "13", lat: 46.10775359999998, lon: 13.3921922, val: 13, color: "#aaff00" },
+      { name: "8", lat: 46.10774670000001, lon: 13.3921932, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.10773869999998, lon: 13.39219399999999, val: 9, color: "#ffcc00" },
+      { name: "18", lat: 46.10772909999999, lon: 13.3921951, val: 18, color: "#00ff00" },
+      { name: "8", lat: 46.10771890000003, lon: 13.39219639999999, val: 8, color: "#ffcc00" },
+      { name: "18", lat: 46.10770860000002, lon: 13.39219779999998, val: 18, color: "#00ff00" },
+      { name: "18", lat: 46.10769940000002, lon: 13.392199, val: 18, color: "#00ff00" },
+      { name: "0", lat: 46.10769189999999, lon: 13.39220050000001, val: 0, color: "#ff0000" },
+      { name: "2", lat: 46.1076867, lon: 13.39220069999998, val: 2, color: "#ff2200" },
+      { name: "9", lat: 46.10768339999997, lon: 13.39220100000001, val: 9, color: "#ffcc00" },
+      { name: "19", lat: 46.10768079999999, lon: 13.39220119999998, val: 19, color: "#00ff00" },
+      { name: "2", lat: 46.10767730000002, lon: 13.3922014, val: 2, color: "#ff2200" },
+      { name: "4", lat: 46.10767279999997, lon: 13.3922033, val: 4, color: "#ff6600" },
+      { name: "15", lat: 46.1076707, lon: 13.39220440000001, val: 15, color: "#88ff00" },
+      { name: "13", lat: 46.10875630000001, lon: 13.3919768, val: 13, color: "#aaff00" },
+      { name: "3", lat: 46.10875599999999, lon: 13.39197659999999, val: 3, color: "#ff2200" },
+      { name: "14", lat: 46.1087557, lon: 13.3919768, val: 14, color: "#88ff00" },
+      { name: "6", lat: 46.10875430000001, lon: 13.39197709999999, val: 6, color: "#ffaa00" },
+      { name: "2", lat: 46.10875169999999, lon: 13.39197799999998, val: 2, color: "#ff2200" },
+      { name: "8", lat: 46.10874829999999, lon: 13.39197999999999, val: 8, color: "#ffcc00" },
+      { name: "11", lat: 46.10874440000003, lon: 13.39198080000001, val: 11, color: "#eeff00" },
+      { name: "17", lat: 46.10873959999999, lon: 13.39198139999998, val: 17, color: "#44ff00" },
+      { name: "14", lat: 46.10873360000001, lon: 13.39198229999998, val: 14, color: "#88ff00" },
+      { name: "8", lat: 46.10872739999998, lon: 13.3919831, val: 8, color: "#ffcc00" },
+      { name: "7", lat: 46.10872100000001, lon: 13.39198440000003, val: 7, color: "#ffaa00" },
+      { name: "3", lat: 46.10871530000001, lon: 13.39198569999998, val: 3, color: "#ff2200" },
+      { name: "14", lat: 46.1087083, lon: 13.39198709999998, val: 14, color: "#88ff00" },
+      { name: "13", lat: 46.10870239999998, lon: 13.39198800000001, val: 13, color: "#aaff00" },
+      { name: "7", lat: 46.1086953, lon: 13.39198920000003, val: 7, color: "#ffaa00" },
+      { name: "7", lat: 46.10868920000001, lon: 13.39199069999999, val: 7, color: "#ffaa00" },
+      { name: "17", lat: 46.10868210000002, lon: 13.39199160000003, val: 17, color: "#44ff00" },
+      { name: "14", lat: 46.10867580000003, lon: 13.3919927, val: 14, color: "#88ff00" },
+      { name: "12", lat: 46.10867039999998, lon: 13.3919937, val: 12, color: "#aaff00" },
+      { name: "12", lat: 46.10866479999999, lon: 13.39199499999999, val: 12, color: "#aaff00" },
+      { name: "10", lat: 46.10865739999998, lon: 13.39199640000002, val: 10, color: "#eeff00" },
+      { name: "2", lat: 46.1086485, lon: 13.391998, val: 2, color: "#ff2200" },
+      { name: "7", lat: 46.10863760000002, lon: 13.39199960000001, val: 7, color: "#ffaa00" },
+      { name: "16", lat: 46.10862650000002, lon: 13.39200200000001, val: 16, color: "#44ff00" },
+      { name: "1", lat: 46.10861549999999, lon: 13.39200450000002, val: 1, color: "#ff0000" },
+      { name: "13", lat: 46.1086049, lon: 13.39200650000002, val: 13, color: "#aaff00" },
+      { name: "17", lat: 46.1085958, lon: 13.39200809999999, val: 17, color: "#44ff00" },
+      { name: "1", lat: 46.10858690000002, lon: 13.39200980000001, val: 1, color: "#ff0000" },
+      { name: "2", lat: 46.10857920000002, lon: 13.39201080000002, val: 2, color: "#ff2200" },
+      { name: "17", lat: 46.10857099999998, lon: 13.39201259999997, val: 17, color: "#44ff00" },
+      { name: "1", lat: 46.108562, lon: 13.39201370000002, val: 1, color: "#ff0000" },
+      { name: "19", lat: 46.10855190000001, lon: 13.39201529999999, val: 19, color: "#00ff00" },
+      { name: "12", lat: 46.10854090000002, lon: 13.3920173, val: 12, color: "#aaff00" },
+      { name: "12", lat: 46.10853180000002, lon: 13.3920188, val: 12, color: "#aaff00" },
+      { name: "2", lat: 46.10852349999998, lon: 13.39202080000001, val: 2, color: "#ff2200" },
+      { name: "6", lat: 46.1085151, lon: 13.39202190000002, val: 6, color: "#ffaa00" },
+      { name: "13", lat: 46.10850729999999, lon: 13.3920236, val: 13, color: "#aaff00" },
+      { name: "9", lat: 46.10849960000004, lon: 13.3920246, val: 9, color: "#ffcc00" },
+      { name: "7", lat: 46.10849369999998, lon: 13.39202570000001, val: 7, color: "#ffaa00" },
+      { name: "7", lat: 46.10848649999999, lon: 13.39202670000001, val: 7, color: "#ffaa00" },
+      { name: "5", lat: 46.10847899999997, lon: 13.39202860000001, val: 5, color: "#ff6600" },
+      { name: "11", lat: 46.10846950000002, lon: 13.39203029999999, val: 11, color: "#eeff00" },
+      { name: "3", lat: 46.10845799999999, lon: 13.3920328, val: 3, color: "#ff2200" },
+      { name: "13", lat: 46.10844660000001, lon: 13.3920352, val: 13, color: "#aaff00" },
+      { name: "14", lat: 46.10843619999999, lon: 13.39203739999998, val: 14, color: "#88ff00" },
+      { name: "13", lat: 46.10842739999998, lon: 13.39203979999998, val: 13, color: "#aaff00" },
+      { name: "7", lat: 46.1084161, lon: 13.39204210000001, val: 7, color: "#ffaa00" },
+      { name: "16", lat: 46.10840519999998, lon: 13.39204429999999, val: 16, color: "#44ff00" },
+      { name: "2", lat: 46.10839500000002, lon: 13.3920463, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.10838540000002, lon: 13.39204810000003, val: 18, color: "#00ff00" },
+      { name: "3", lat: 46.10837560000001, lon: 13.39204950000002, val: 3, color: "#ff2200" },
+      { name: "13", lat: 46.10836460000002, lon: 13.39205089999998, val: 13, color: "#aaff00" },
+      { name: "15", lat: 46.10835559999999, lon: 13.39205249999999, val: 15, color: "#88ff00" },
+      { name: "15", lat: 46.10834720000001, lon: 13.3920536, val: 15, color: "#88ff00" },
+      { name: "16", lat: 46.10833909999998, lon: 13.392055, val: 16, color: "#44ff00" },
+      { name: "16", lat: 46.10833149999999, lon: 13.3920555, val: 16, color: "#44ff00" },
+      { name: "3", lat: 46.10832319999999, lon: 13.392057, val: 3, color: "#ff2200" },
+      { name: "6", lat: 46.10831289999997, lon: 13.3920584, val: 6, color: "#ffaa00" },
+      { name: "3", lat: 46.1083031, lon: 13.39206040000001, val: 3, color: "#ff2200" },
+      { name: "7", lat: 46.1082929, lon: 13.39206209999999, val: 7, color: "#ffaa00" },
+      { name: "13", lat: 46.10828259999999, lon: 13.39206359999999, val: 13, color: "#aaff00" },
+      { name: "11", lat: 46.10827180000001, lon: 13.39206540000002, val: 11, color: "#eeff00" },
+      { name: "4", lat: 46.10826189999999, lon: 13.39206739999998, val: 4, color: "#ff6600" },
+      { name: "8", lat: 46.1082528, lon: 13.3920685, val: 8, color: "#ffcc00" },
+      { name: "2", lat: 46.1082451, lon: 13.39206979999998, val: 2, color: "#ff2200" },
+      { name: "2", lat: 46.10823679999999, lon: 13.39207160000001, val: 2, color: "#ff2200" },
+      { name: "7", lat: 46.10822919999996, lon: 13.3920734, val: 7, color: "#ffaa00" },
+      { name: "11", lat: 46.10822029999999, lon: 13.39207519999999, val: 11, color: "#eeff00" },
+      { name: "10", lat: 46.10821150000002, lon: 13.3920768, val: 10, color: "#eeff00" },
+      { name: "12", lat: 46.10820249999999, lon: 13.3920787, val: 12, color: "#aaff00" },
+      { name: "2", lat: 46.1081953, lon: 13.39208039999998, val: 2, color: "#ff2200" },
+      { name: "19", lat: 46.10818829999998, lon: 13.3920821, val: 19, color: "#00ff00" },
+      { name: "15", lat: 46.1081808, lon: 13.39208410000001, val: 15, color: "#88ff00" },
+      { name: "5", lat: 46.10817339999998, lon: 13.39208569999998, val: 5, color: "#ff6600" },
+      { name: "14", lat: 46.1081653, lon: 13.39208700000001, val: 14, color: "#88ff00" },
+      { name: "13", lat: 46.10815740000002, lon: 13.39208869999999, val: 13, color: "#aaff00" },
+      { name: "2", lat: 46.10814930000003, lon: 13.39208919999999, val: 2, color: "#ff2200" },
+      { name: "6", lat: 46.10814140000002, lon: 13.3920893, val: 6, color: "#ffaa00" },
+      { name: "5", lat: 46.10813389999999, lon: 13.39208990000001, val: 5, color: "#ff6600" },
+      { name: "15", lat: 46.1081263, lon: 13.39209109999999, val: 15, color: "#88ff00" },
+      { name: "17", lat: 46.10811749999999, lon: 13.39209240000002, val: 17, color: "#44ff00" },
+      { name: "16", lat: 46.10810829999999, lon: 13.39209380000001, val: 16, color: "#44ff00" },
+      { name: "15", lat: 46.1080987, lon: 13.39209439999998, val: 15, color: "#88ff00" },
+      { name: "19", lat: 46.10809069999998, lon: 13.39209620000001, val: 19, color: "#00ff00" },
+      { name: "6", lat: 46.10808240000001, lon: 13.39209789999999, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.10807370000001, lon: 13.39209910000001, val: 0, color: "#ff0000" },
+      { name: "2", lat: 46.10806709999998, lon: 13.3921014, val: 2, color: "#ff2200" },
+      { name: "1", lat: 46.1080577, lon: 13.39210250000001, val: 1, color: "#ff0000" },
+      { name: "1", lat: 46.10804839999999, lon: 13.39210390000001, val: 1, color: "#ff0000" },
+      { name: "6", lat: 46.10803909999998, lon: 13.39210600000002, val: 6, color: "#ffaa00" },
+      { name: "6", lat: 46.1080287, lon: 13.39210730000001, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.10801789999999, lon: 13.39210920000001, val: 0, color: "#ff0000" },
+      { name: "19", lat: 46.1080065, lon: 13.39211049999999, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.1079978, lon: 13.39211160000001, val: 17, color: "#44ff00" },
+      { name: "0", lat: 46.1079896, lon: 13.39211280000002, val: 0, color: "#ff0000" },
+      { name: "17", lat: 46.1079813, lon: 13.39211420000002, val: 17, color: "#44ff00" },
+      { name: "7", lat: 46.1079712, lon: 13.39211510000002, val: 7, color: "#ffaa00" },
+      { name: "5", lat: 46.10796070000001, lon: 13.3921173, val: 5, color: "#ff6600" },
+      { name: "20", lat: 46.10795050000001, lon: 13.39211869999999, val: 20, color: "#00ff00" },
+      { name: "8", lat: 46.10794069999999, lon: 13.39211940000001, val: 8, color: "#ffcc00" },
+      { name: "6", lat: 46.10793120000001, lon: 13.3921212, val: 6, color: "#ffaa00" },
+      { name: "17", lat: 46.10792210000001, lon: 13.39212290000002, val: 17, color: "#44ff00" },
+      { name: "6", lat: 46.10791460000003, lon: 13.3921241, val: 6, color: "#ffaa00" },
+      { name: "12", lat: 46.10790769999998, lon: 13.39212539999999, val: 12, color: "#aaff00" },
+      { name: "3", lat: 46.10790080000001, lon: 13.39212670000002, val: 3, color: "#ff2200" },
+      { name: "7", lat: 46.10789179999998, lon: 13.39212850000001, val: 7, color: "#ffaa00" },
+      { name: "20", lat: 46.1078814, lon: 13.39213019999999, val: 20, color: "#00ff00" },
+      { name: "7", lat: 46.10787199999999, lon: 13.39213219999999, val: 7, color: "#ffaa00" },
+      { name: "7", lat: 46.10786360000001, lon: 13.39213319999999, val: 7, color: "#ffaa00" },
+      { name: "3", lat: 46.10785520000003, lon: 13.39213490000001, val: 3, color: "#ff2200" },
+      { name: "11", lat: 46.1078461, lon: 13.3921367, val: 11, color: "#eeff00" },
+      { name: "5", lat: 46.10783670000002, lon: 13.39213799999999, val: 5, color: "#ff6600" },
+      { name: "6", lat: 46.10782560000003, lon: 13.39214, val: 6, color: "#ffaa00" },
+      { name: "5", lat: 46.10781530000001, lon: 13.39214120000002, val: 5, color: "#ff6600" },
+      { name: "5", lat: 46.10780489999999, lon: 13.39214350000001, val: 5, color: "#ff6600" },
+      { name: "16", lat: 46.10779510000002, lon: 13.3921453, val: 16, color: "#44ff00" },
+      { name: "16", lat: 46.10778590000002, lon: 13.39214790000001, val: 16, color: "#44ff00" },
+      { name: "4", lat: 46.10777730000002, lon: 13.39214959999999, val: 4, color: "#ff6600" },
+      { name: "19", lat: 46.10777060000003, lon: 13.3921502, val: 19, color: "#00ff00" },
+      { name: "2", lat: 46.10776369999998, lon: 13.3921512, val: 2, color: "#ff2200" },
+      { name: "20", lat: 46.10775699999999, lon: 13.39215179999997, val: 20, color: "#00ff00" },
+      { name: "3", lat: 46.10774970000002, lon: 13.39215279999998, val: 3, color: "#ff2200" },
+      { name: "17", lat: 46.10773940000001, lon: 13.39215420000001, val: 17, color: "#44ff00" },
+      { name: "10", lat: 46.10772700000002, lon: 13.39215519999998, val: 10, color: "#eeff00" },
+      { name: "1", lat: 46.10771530000001, lon: 13.39215669999998, val: 1, color: "#ff0000" },
+      { name: "1", lat: 46.107705, lon: 13.39215770000002, val: 1, color: "#ff0000" },
+      { name: "0", lat: 46.10769479999999, lon: 13.39215920000003, val: 0, color: "#ff0000" },
+      { name: "11", lat: 46.10768439999997, lon: 13.39216019999999, val: 11, color: "#eeff00" },
+      { name: "11", lat: 46.1076747, lon: 13.39216140000001, val: 11, color: "#eeff00" },
+      { name: "4", lat: 46.10766559999998, lon: 13.39216210000003, val: 4, color: "#ff6600" },
+      { name: "3", lat: 46.10765859999999, lon: 13.39216380000001, val: 3, color: "#ff2200" },
+      { name: "0", lat: 46.1076533, lon: 13.39216549999999, val: 0, color: "#ff0000" },
+      { name: "12", lat: 46.10764929999998, lon: 13.39216680000002, val: 12, color: "#aaff00" },
+      { name: "16", lat: 46.10764890000003, lon: 13.39216680000002, val: 16, color: "#44ff00" },
+      { name: "13", lat: 46.10876750000002, lon: 13.39197110000001, val: 13, color: "#aaff00" },
+      { name: "11", lat: 46.1087673, lon: 13.39197110000001, val: 11, color: "#eeff00" },
+      { name: "7", lat: 46.10876590000001, lon: 13.39197120000002, val: 7, color: "#ffaa00" },
+      { name: "20", lat: 46.10876110000001, lon: 13.3919719, val: 20, color: "#00ff00" },
+      { name: "6", lat: 46.10875440000002, lon: 13.39197300000001, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.10874820000002, lon: 13.3919749, val: 0, color: "#ff0000" },
+      { name: "19", lat: 46.10874249999999, lon: 13.39197590000001, val: 19, color: "#00ff00" },
+      { name: "1", lat: 46.1087368, lon: 13.39197690000001, val: 1, color: "#ff0000" },
+      { name: "11", lat: 46.10873049999999, lon: 13.39197809999999, val: 11, color: "#eeff00" },
+      { name: "5", lat: 46.1087238, lon: 13.39197910000003, val: 5, color: "#ff6600" },
+      { name: "19", lat: 46.1087161, lon: 13.39198030000001, val: 19, color: "#00ff00" },
+      { name: "10", lat: 46.10870750000001, lon: 13.3919816, val: 10, color: "#eeff00" },
+      { name: "17", lat: 46.10869880000001, lon: 13.39198229999998, val: 17, color: "#44ff00" },
+      { name: "2", lat: 46.10869010000001, lon: 13.39198379999998, val: 2, color: "#ff2200" },
+      { name: "16", lat: 46.10868149999997, lon: 13.3919854, val: 16, color: "#44ff00" },
+      { name: "20", lat: 46.10867349999999, lon: 13.39198629999999, val: 20, color: "#00ff00" },
+      { name: "5", lat: 46.10866559999998, lon: 13.39198759999998, val: 5, color: "#ff6600" },
+      { name: "8", lat: 46.10865770000001, lon: 13.3919889, val: 8, color: "#ffcc00" },
+      { name: "12", lat: 46.10865100000001, lon: 13.39198969999999, val: 12, color: "#aaff00" },
+      { name: "1", lat: 46.1086432, lon: 13.39199099999998, val: 1, color: "#ff0000" },
+      { name: "8", lat: 46.10863649999997, lon: 13.39199230000001, val: 8, color: "#ffcc00" },
+      { name: "8", lat: 46.10862989999998, lon: 13.39199280000001, val: 8, color: "#ffcc00" },
+      { name: "6", lat: 46.1086228, lon: 13.39199439999998, val: 6, color: "#ffaa00" },
+      { name: "14", lat: 46.10861449999999, lon: 13.3919956, val: 14, color: "#88ff00" },
+      { name: "16", lat: 46.10860669999998, lon: 13.39199679999998, val: 16, color: "#44ff00" },
+      { name: "10", lat: 46.10859640000001, lon: 13.39199830000002, val: 10, color: "#eeff00" },
+      { name: "13", lat: 46.10858690000002, lon: 13.39200009999997, val: 13, color: "#aaff00" },
+      { name: "2", lat: 46.10857770000002, lon: 13.39200160000002, val: 2, color: "#ff2200" },
+      { name: "15", lat: 46.10856799999998, lon: 13.3920028, val: 15, color: "#88ff00" },
+      { name: "2", lat: 46.10855830000001, lon: 13.39200399999998, val: 2, color: "#ff2200" },
+      { name: "11", lat: 46.10854779999998, lon: 13.39200600000002, val: 11, color: "#eeff00" },
+      { name: "3", lat: 46.10853760000002, lon: 13.39200750000002, val: 3, color: "#ff2200" },
+      { name: "15", lat: 46.10852780000001, lon: 13.3920096, val: 15, color: "#88ff00" },
+      { name: "19", lat: 46.1085181, lon: 13.39201120000001, val: 19, color: "#00ff00" },
+      { name: "20", lat: 46.10850850000001, lon: 13.39201320000002, val: 20, color: "#00ff00" },
+      { name: "16", lat: 46.10850070000001, lon: 13.3920144, val: 16, color: "#44ff00" },
+      { name: "6", lat: 46.1084929, lon: 13.39201579999999, val: 6, color: "#ffaa00" },
+      { name: "10", lat: 46.10848429999997, lon: 13.39201650000001, val: 10, color: "#eeff00" },
+      { name: "0", lat: 46.10847689999999, lon: 13.39201750000001, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.10846840000001, lon: 13.3920193, val: 10, color: "#eeff00" },
+      { name: "18", lat: 46.10845830000002, lon: 13.39202130000001, val: 18, color: "#00ff00" },
+      { name: "5", lat: 46.1084485, lon: 13.39202249999999, val: 5, color: "#ff6600" },
+      { name: "20", lat: 46.1084393, lon: 13.39202399999999, val: 20, color: "#00ff00" },
+      { name: "7", lat: 46.10843030000002, lon: 13.39202629999998, val: 7, color: "#ffaa00" },
+      { name: "11", lat: 46.1084204, lon: 13.3920285, val: 11, color: "#eeff00" },
+      { name: "9", lat: 46.10840990000001, lon: 13.39203069999999, val: 9, color: "#ffcc00" },
+      { name: "0", lat: 46.10839890000002, lon: 13.3920328, val: 0, color: "#ff0000" },
+      { name: "16", lat: 46.10838799999999, lon: 13.39203509999999, val: 16, color: "#44ff00" },
+      { name: "4", lat: 46.10837739999999, lon: 13.39203699999999, val: 4, color: "#ff6600" },
+      { name: "6", lat: 46.10836840000001, lon: 13.39203879999998, val: 6, color: "#ffaa00" },
+      { name: "10", lat: 46.10835939999998, lon: 13.3920396, val: 10, color: "#eeff00" },
+      { name: "12", lat: 46.10835100000001, lon: 13.39204070000001, val: 12, color: "#aaff00" },
+      { name: "16", lat: 46.1083436, lon: 13.39204210000001, val: 16, color: "#44ff00" },
+      { name: "12", lat: 46.108335, lon: 13.39204379999999, val: 12, color: "#aaff00" },
+      { name: "4", lat: 46.1083252, lon: 13.3920453, val: 4, color: "#ff6600" },
+      { name: "19", lat: 46.10831439999998, lon: 13.39204760000003, val: 19, color: "#00ff00" },
+      { name: "5", lat: 46.1083045, lon: 13.39204950000002, val: 5, color: "#ff6600" },
+      { name: "0", lat: 46.1082943, lon: 13.39205089999998, val: 0, color: "#ff0000" },
+      { name: "11", lat: 46.10828499999998, lon: 13.39205220000001, val: 11, color: "#eeff00" },
+      { name: "13", lat: 46.10827620000001, lon: 13.39205320000001, val: 13, color: "#aaff00" },
+      { name: "11", lat: 46.1082668, lon: 13.39205399999999, val: 11, color: "#eeff00" },
+      { name: "1", lat: 46.1082586, lon: 13.39205519999997, val: 1, color: "#ff0000" },
+      { name: "7", lat: 46.10824950000001, lon: 13.3920565, val: 7, color: "#ffaa00" },
+      { name: "5", lat: 46.1082388, lon: 13.39205809999997, val: 5, color: "#ff6600" },
+      { name: "16", lat: 46.10822749999998, lon: 13.39206069999999, val: 16, color: "#44ff00" },
+      { name: "6", lat: 46.10821540000002, lon: 13.3920632, val: 6, color: "#ffaa00" },
+      { name: "14", lat: 46.10820510000001, lon: 13.39206499999999, val: 14, color: "#88ff00" },
+      { name: "7", lat: 46.10819559999998, lon: 13.39206699999999, val: 7, color: "#ffaa00" },
+      { name: "11", lat: 46.10818649999999, lon: 13.39206870000001, val: 11, color: "#eeff00" },
+      { name: "1", lat: 46.10817789999999, lon: 13.39207020000002, val: 1, color: "#ff0000" },
+      { name: "14", lat: 46.10816740000001, lon: 13.3920714, val: 14, color: "#88ff00" },
+      { name: "16", lat: 46.10815749999999, lon: 13.39207310000002, val: 16, color: "#44ff00" },
+      { name: "5", lat: 46.10814689999999, lon: 13.3920748, val: 5, color: "#ff6600" },
+      { name: "12", lat: 46.10813530000003, lon: 13.3920763, val: 12, color: "#aaff00" },
+      { name: "3", lat: 46.10812319999999, lon: 13.39207809999999, val: 3, color: "#ff2200" },
+      { name: "7", lat: 46.10810950000001, lon: 13.3920811, val: 7, color: "#ffaa00" },
+      { name: "11", lat: 46.10809789999997, lon: 13.3920835, val: 11, color: "#eeff00" },
+      { name: "6", lat: 46.1080876, lon: 13.39208489999999, val: 6, color: "#ffaa00" },
+      { name: "3", lat: 46.10807800000001, lon: 13.39208650000001, val: 3, color: "#ff2200" },
+      { name: "10", lat: 46.10806949999998, lon: 13.3920888, val: 10, color: "#eeff00" },
+      { name: "10", lat: 46.10805949999999, lon: 13.39208999999998, val: 10, color: "#eeff00" },
+      { name: "2", lat: 46.10804869999998, lon: 13.3920912, val: 2, color: "#ff2200" },
+      { name: "10", lat: 46.10803489999999, lon: 13.39209240000002, val: 10, color: "#eeff00" },
+      { name: "3", lat: 46.1080238, lon: 13.3920941, val: 3, color: "#ff2200" },
+      { name: "15", lat: 46.1080137, lon: 13.39209520000001, val: 15, color: "#88ff00" },
+      { name: "4", lat: 46.10800230000002, lon: 13.39209640000003, val: 4, color: "#ff6600" },
+      { name: "2", lat: 46.1079895, lon: 13.39209670000001, val: 2, color: "#ff2200" },
+      { name: "3", lat: 46.10797780000003, lon: 13.39209819999997, val: 3, color: "#ff2200" },
+      { name: "6", lat: 46.10796479999999, lon: 13.39209969999998, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.10795119999998, lon: 13.39210220000003, val: 0, color: "#ff0000" },
+      { name: "7", lat: 46.10793729999999, lon: 13.3921043, val: 7, color: "#ffaa00" },
+      { name: "7", lat: 46.10792359999998, lon: 13.3921067, val: 7, color: "#ffaa00" },
+      { name: "8", lat: 46.10791100000002, lon: 13.3921086, val: 8, color: "#ffcc00" },
+      { name: "1", lat: 46.10789940000002, lon: 13.39211080000002, val: 1, color: "#ff0000" },
+      { name: "4", lat: 46.10788730000002, lon: 13.3921125, val: 4, color: "#ff6600" },
+      { name: "3", lat: 46.10787470000001, lon: 13.39211429999999, val: 3, color: "#ff2200" },
+      { name: "8", lat: 46.10786369999998, lon: 13.39211560000002, val: 8, color: "#ffcc00" },
+      { name: "17", lat: 46.1078529, lon: 13.39211719999999, val: 17, color: "#44ff00" },
+      { name: "14", lat: 46.10784290000002, lon: 13.3921188, val: 14, color: "#88ff00" },
+      { name: "5", lat: 46.10783320000002, lon: 13.39212009999999, val: 5, color: "#ff6600" },
+      { name: "12", lat: 46.10782410000002, lon: 13.3921217, val: 12, color: "#aaff00" },
+      { name: "12", lat: 46.1078156, lon: 13.39212330000001, val: 12, color: "#aaff00" },
+      { name: "13", lat: 46.10780769999998, lon: 13.39212520000001, val: 13, color: "#aaff00" },
+      { name: "8", lat: 46.1077987, lon: 13.39212739999999, val: 8, color: "#ffcc00" },
+      { name: "0", lat: 46.10778930000001, lon: 13.39212919999998, val: 0, color: "#ff0000" },
+      { name: "9", lat: 46.1077789, lon: 13.39213119999999, val: 9, color: "#ffcc00" },
+      { name: "4", lat: 46.10776950000002, lon: 13.39213359999999, val: 4, color: "#ff6600" },
+      { name: "10", lat: 46.1077625, lon: 13.39213399999998, val: 10, color: "#eeff00" },
+      { name: "14", lat: 46.10775519999999, lon: 13.39213490000001, val: 14, color: "#88ff00" },
+      { name: "0", lat: 46.107748, lon: 13.39213599999999, val: 0, color: "#ff0000" },
+      { name: "18", lat: 46.10773879999999, lon: 13.39213820000001, val: 18, color: "#00ff00" },
+      { name: "17", lat: 46.10773040000002, lon: 13.3921396, val: 17, color: "#44ff00" },
+      { name: "12", lat: 46.10772250000001, lon: 13.3921415, val: 12, color: "#aaff00" },
+      { name: "10", lat: 46.10771299999998, lon: 13.3921424, val: 10, color: "#eeff00" },
+      { name: "6", lat: 46.10770109999999, lon: 13.3921424, val: 6, color: "#ffaa00" },
+      { name: "7", lat: 46.10768869999997, lon: 13.3921439, val: 7, color: "#ffaa00" },
+      { name: "6", lat: 46.1076756, lon: 13.39214469999999, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.10766480000003, lon: 13.39214709999998, val: 0, color: "#ff0000" },
+      { name: "14", lat: 46.10765459999998, lon: 13.3921487, val: 14, color: "#88ff00" },
+      { name: "10", lat: 46.1076471, lon: 13.39214959999999, val: 10, color: "#eeff00" },
+      { name: "9", lat: 46.10875340000001, lon: 13.39192670000001, val: 9, color: "#ffcc00" },
+      { name: "1", lat: 46.1087532, lon: 13.39192679999998, val: 1, color: "#ff0000" },
+      { name: "1", lat: 46.108749, lon: 13.3919261, val: 1, color: "#ff0000" },
+      { name: "9", lat: 46.10874370000001, lon: 13.39192639999999, val: 9, color: "#ffcc00" },
+      { name: "17", lat: 46.10874100000002, lon: 13.39192710000001, val: 17, color: "#44ff00" },
+      { name: "7", lat: 46.1087378, lon: 13.39192860000001, val: 7, color: "#ffaa00" },
+      { name: "16", lat: 46.10873320000002, lon: 13.39192910000001, val: 16, color: "#44ff00" },
+      { name: "7", lat: 46.10872659999999, lon: 13.39193000000001, val: 7, color: "#ffaa00" },
+      { name: "4", lat: 46.1087218, lon: 13.3919313, val: 4, color: "#ff6600" },
+      { name: "17", lat: 46.10871620000001, lon: 13.39193219999999, val: 17, color: "#44ff00" },
+      { name: "18", lat: 46.10870790000001, lon: 13.39193319999999, val: 18, color: "#00ff00" },
+      { name: "3", lat: 46.10870020000001, lon: 13.39193499999998, val: 3, color: "#ff2200" },
+      { name: "4", lat: 46.10869229999999, lon: 13.39193750000003, val: 4, color: "#ff6600" },
+      { name: "3", lat: 46.1086837, lon: 13.3919401, val: 3, color: "#ff2200" },
+      { name: "7", lat: 46.1086754, lon: 13.39194160000001, val: 7, color: "#ffaa00" },
+      { name: "2", lat: 46.10866519999999, lon: 13.39194329999999, val: 2, color: "#ff2200" },
+      { name: "0", lat: 46.10865580000001, lon: 13.39194599999997, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.10864639999999, lon: 13.3919478, val: 10, color: "#eeff00" },
+      { name: "12", lat: 46.10863740000001, lon: 13.39195009999999, val: 12, color: "#aaff00" },
+      { name: "19", lat: 46.10862899999999, lon: 13.39195099999999, val: 19, color: "#00ff00" },
+      { name: "18", lat: 46.10861989999999, lon: 13.39195270000001, val: 18, color: "#00ff00" },
+      { name: "15", lat: 46.10861090000001, lon: 13.39195430000002, val: 15, color: "#88ff00" },
+      { name: "1", lat: 46.10860149999999, lon: 13.3919565, val: 1, color: "#ff0000" },
+      { name: "10", lat: 46.10859139999999, lon: 13.3919589, val: 10, color: "#eeff00" },
+      { name: "13", lat: 46.10858110000002, lon: 13.3919608, val: 13, color: "#aaff00" },
+      { name: "6", lat: 46.1085702, lon: 13.39196300000002, val: 6, color: "#ffaa00" },
+      { name: "4", lat: 46.10856020000001, lon: 13.39196499999998, val: 4, color: "#ff6600" },
+      { name: "7", lat: 46.10855100000001, lon: 13.39196639999998, val: 7, color: "#ffaa00" },
+      { name: "5", lat: 46.1085416, lon: 13.39196830000002, val: 5, color: "#ff6600" },
+      { name: "19", lat: 46.1085344, lon: 13.39196979999998, val: 19, color: "#00ff00" },
+      { name: "12", lat: 46.10852740000001, lon: 13.3919714, val: 12, color: "#aaff00" },
+      { name: "5", lat: 46.10852059999998, lon: 13.39197300000001, val: 5, color: "#ff6600" },
+      { name: "4", lat: 46.10851400000003, lon: 13.3919739, val: 4, color: "#ff6600" },
+      { name: "18", lat: 46.1085074, lon: 13.39197500000001, val: 18, color: "#00ff00" },
+      { name: "9", lat: 46.1084997, lon: 13.39197609999998, val: 9, color: "#ffcc00" },
+      { name: "8", lat: 46.10849060000001, lon: 13.39197809999999, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.10848230000001, lon: 13.39197980000001, val: 9, color: "#ffcc00" },
+      { name: "11", lat: 46.10847430000002, lon: 13.391983, val: 11, color: "#eeff00" },
+      { name: "12", lat: 46.10846500000001, lon: 13.39198489999999, val: 12, color: "#aaff00" },
+      { name: "0", lat: 46.10845649999999, lon: 13.39198610000001, val: 0, color: "#ff0000" },
+      { name: "15", lat: 46.10844910000002, lon: 13.39198750000001, val: 15, color: "#88ff00" },
+      { name: "7", lat: 46.10844199999998, lon: 13.3919893, val: 7, color: "#ffaa00" },
+      { name: "19", lat: 46.10843439999999, lon: 13.3919912, val: 19, color: "#00ff00" },
+      { name: "8", lat: 46.1084267, lon: 13.39199190000001, val: 8, color: "#ffcc00" },
+      { name: "17", lat: 46.10841930000002, lon: 13.3919932, val: 17, color: "#44ff00" },
+      { name: "0", lat: 46.10841049999998, lon: 13.39199439999998, val: 0, color: "#ff0000" },
+      { name: "12", lat: 46.10840189999998, lon: 13.39199590000002, val: 12, color: "#aaff00" },
+      { name: "17", lat: 46.10839360000001, lon: 13.39199739999999, val: 17, color: "#44ff00" },
+      { name: "16", lat: 46.10838559999999, lon: 13.39199860000001, val: 16, color: "#44ff00" },
+      { name: "15", lat: 46.1083765, lon: 13.3919995, val: 15, color: "#88ff00" },
+      { name: "15", lat: 46.10836699999997, lon: 13.3920009, val: 15, color: "#88ff00" },
+      { name: "2", lat: 46.10835709999999, lon: 13.39200269999999, val: 2, color: "#ff2200" },
+      { name: "14", lat: 46.10834789999999, lon: 13.3920043, val: 14, color: "#88ff00" },
+      { name: "15", lat: 46.10833840000001, lon: 13.3920057, val: 15, color: "#88ff00" },
+      { name: "11", lat: 46.10833049999999, lon: 13.39200700000002, val: 11, color: "#eeff00" },
+      { name: "11", lat: 46.10832199999997, lon: 13.39200829999997, val: 11, color: "#eeff00" },
+      { name: "8", lat: 46.10831389999998, lon: 13.39200970000001, val: 8, color: "#ffcc00" },
+      { name: "0", lat: 46.108305, lon: 13.39201130000002, val: 0, color: "#ff0000" },
+      { name: "18", lat: 46.10829559999998, lon: 13.39201329999998, val: 18, color: "#00ff00" },
+      { name: "8", lat: 46.10828589999998, lon: 13.39201500000001, val: 8, color: "#ffcc00" },
+      { name: "2", lat: 46.1082761, lon: 13.39201660000002, val: 2, color: "#ff2200" },
+      { name: "6", lat: 46.1082658, lon: 13.3920183, val: 6, color: "#ffaa00" },
+      { name: "9", lat: 46.10825690000001, lon: 13.39202000000002, val: 9, color: "#ffcc00" },
+      { name: "20", lat: 46.108247, lon: 13.39202190000002, val: 20, color: "#00ff00" },
+      { name: "15", lat: 46.10823809999998, lon: 13.3920236, val: 15, color: "#88ff00" },
+      { name: "16", lat: 46.10822949999999, lon: 13.39202470000001, val: 16, color: "#44ff00" },
+      { name: "5", lat: 46.1082205, lon: 13.39202589999999, val: 5, color: "#ff6600" },
+      { name: "12", lat: 46.10821209999999, lon: 13.39202729999998, val: 12, color: "#aaff00" },
+      { name: "9", lat: 46.10820270000001, lon: 13.39202929999999, val: 9, color: "#ffcc00" },
+      { name: "20", lat: 46.10819309999997, lon: 13.39203119999999, val: 20, color: "#00ff00" },
+      { name: "7", lat: 46.1081823, lon: 13.39203309999998, val: 7, color: "#ffaa00" },
+      { name: "8", lat: 46.10817059999999, lon: 13.39203459999999, val: 8, color: "#ffcc00" },
+      { name: "6", lat: 46.10815999999999, lon: 13.3920367, val: 6, color: "#ffaa00" },
+      { name: "13", lat: 46.10815059999997, lon: 13.39203820000001, val: 13, color: "#aaff00" },
+      { name: "3", lat: 46.10814180000001, lon: 13.3920396, val: 3, color: "#ff2200" },
+      { name: "9", lat: 46.1081316, lon: 13.39204090000003, val: 9, color: "#ffcc00" },
+      { name: "5", lat: 46.10812229999999, lon: 13.39204219999998, val: 5, color: "#ff6600" },
+      { name: "1", lat: 46.1081137, lon: 13.39204369999998, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.10810659999997, lon: 13.39204500000001, val: 18, color: "#00ff00" },
+      { name: "14", lat: 46.10809980000001, lon: 13.3920458, val: 14, color: "#88ff00" },
+      { name: "12", lat: 46.10809279999999, lon: 13.39204760000003, val: 12, color: "#aaff00" },
+      { name: "8", lat: 46.10808650000003, lon: 13.39204930000001, val: 8, color: "#ffcc00" },
+      { name: "4", lat: 46.1080784, lon: 13.39205050000002, val: 4, color: "#ff6600" },
+      { name: "3", lat: 46.10806869999999, lon: 13.39205190000002, val: 3, color: "#ff2200" },
+      { name: "16", lat: 46.10805920000001, lon: 13.39205460000001, val: 16, color: "#44ff00" },
+      { name: "16", lat: 46.10804869999998, lon: 13.39205639999999, val: 16, color: "#44ff00" },
+      { name: "5", lat: 46.10803770000003, lon: 13.3920579, val: 5, color: "#ff6600" },
+      { name: "18", lat: 46.1080268, lon: 13.39206010000002, val: 18, color: "#00ff00" },
+      { name: "8", lat: 46.1080181, lon: 13.39206169999999, val: 8, color: "#ffcc00" },
+      { name: "13", lat: 46.1080108, lon: 13.39206380000001, val: 13, color: "#aaff00" },
+      { name: "8", lat: 46.10800159999999, lon: 13.39206549999999, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.1079929, lon: 13.39206699999999, val: 9, color: "#ffcc00" },
+      { name: "2", lat: 46.1079818, lon: 13.39206889999999, val: 2, color: "#ff2200" },
+      { name: "6", lat: 46.10797140000002, lon: 13.39207060000001, val: 6, color: "#ffaa00" },
+      { name: "19", lat: 46.10796149999999, lon: 13.39207229999999, val: 19, color: "#00ff00" },
+      { name: "6", lat: 46.10795310000002, lon: 13.39207329999999, val: 6, color: "#ffaa00" },
+      { name: "1", lat: 46.10794479999997, lon: 13.39207519999999, val: 1, color: "#ff0000" },
+      { name: "14", lat: 46.10793720000002, lon: 13.3920773, val: 14, color: "#88ff00" },
+      { name: "11", lat: 46.10792939999997, lon: 13.3920787, val: 11, color: "#eeff00" },
+      { name: "7", lat: 46.10792060000001, lon: 13.3920801, val: 7, color: "#ffaa00" },
+      { name: "10", lat: 46.10791050000002, lon: 13.39208139999998, val: 10, color: "#eeff00" },
+      { name: "2", lat: 46.10789990000001, lon: 13.39208289999999, val: 2, color: "#ff2200" },
+      { name: "15", lat: 46.1078896, lon: 13.39208479999999, val: 15, color: "#88ff00" },
+      { name: "17", lat: 46.10787820000002, lon: 13.3920864, val: 17, color: "#44ff00" },
+      { name: "1", lat: 46.1078679, lon: 13.39208859999998, val: 1, color: "#ff0000" },
+      { name: "9", lat: 46.10785780000001, lon: 13.39209090000001, val: 9, color: "#ffcc00" },
+      { name: "19", lat: 46.10785000000001, lon: 13.39209230000001, val: 19, color: "#00ff00" },
+      { name: "9", lat: 46.1078437, lon: 13.39209349999999, val: 9, color: "#ffcc00" },
+      { name: "4", lat: 46.10783779999999, lon: 13.3920942, val: 4, color: "#ff6600" },
+      { name: "2", lat: 46.10783079999997, lon: 13.39209529999998, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.10782259999998, lon: 13.39209629999998, val: 18, color: "#00ff00" },
+      { name: "10", lat: 46.10781480000001, lon: 13.39209789999999, val: 10, color: "#eeff00" },
+      { name: "2", lat: 46.1078055, lon: 13.3920994, val: 2, color: "#ff2200" },
+      { name: "0", lat: 46.10779529999999, lon: 13.39210109999998, val: 0, color: "#ff0000" },
+      { name: "20", lat: 46.10778459999999, lon: 13.39210319999999, val: 20, color: "#00ff00" },
+      { name: "18", lat: 46.1077731, lon: 13.39210559999999, val: 18, color: "#00ff00" },
+      { name: "15", lat: 46.1077616, lon: 13.3921072, val: 15, color: "#88ff00" },
+      { name: "15", lat: 46.10775029999999, lon: 13.39210929999997, val: 15, color: "#88ff00" },
+      { name: "14", lat: 46.10774019999999, lon: 13.3921115, val: 14, color: "#88ff00" },
+      { name: "7", lat: 46.1077312, lon: 13.39211189999999, val: 7, color: "#ffaa00" },
+      { name: "0", lat: 46.10772259999997, lon: 13.39211270000002, val: 0, color: "#ff0000" },
+      { name: "17", lat: 46.10771399999998, lon: 13.39211420000002, val: 17, color: "#44ff00" },
+      { name: "14", lat: 46.1077051, lon: 13.39211629999999, val: 14, color: "#88ff00" },
+      { name: "19", lat: 46.10769450000001, lon: 13.39211810000002, val: 19, color: "#00ff00" },
+      { name: "16", lat: 46.10768250000001, lon: 13.39212099999998, val: 16, color: "#44ff00" },
+      { name: "11", lat: 46.10767059999999, lon: 13.3921231, val: 11, color: "#eeff00" },
+      { name: "14", lat: 46.1076601, lon: 13.39212470000001, val: 14, color: "#88ff00" },
+      { name: "16", lat: 46.10765139999999, lon: 13.39212620000001, val: 16, color: "#44ff00" },
+      { name: "12", lat: 46.1076427, lon: 13.392128, val: 12, color: "#aaff00" },
+      { name: "17", lat: 46.10763470000001, lon: 13.39213010000002, val: 17, color: "#44ff00" },
+      { name: "16", lat: 46.10763330000002, lon: 13.39213060000002, val: 16, color: "#44ff00" },
+      { name: "19", lat: 46.10875649999998, lon: 13.39190120000002, val: 19, color: "#00ff00" },
+      { name: "1", lat: 46.10875579999997, lon: 13.39190120000002, val: 1, color: "#ff0000" },
+      { name: "12", lat: 46.10875450000002, lon: 13.39190150000001, val: 12, color: "#aaff00" },
+      { name: "17", lat: 46.1087499, lon: 13.39190219999999, val: 17, color: "#44ff00" },
+      { name: "10", lat: 46.10874430000002, lon: 13.39190350000001, val: 10, color: "#eeff00" },
+      { name: "9", lat: 46.1087387, lon: 13.39190400000001, val: 9, color: "#ffcc00" },
+      { name: "9", lat: 46.10873400000001, lon: 13.39190600000002, val: 9, color: "#ffcc00" },
+      { name: "0", lat: 46.10872880000002, lon: 13.39190740000002, val: 0, color: "#ff0000" },
+      { name: "7", lat: 46.1087233, lon: 13.39190830000001, val: 7, color: "#ffaa00" },
+      { name: "10", lat: 46.10871580000002, lon: 13.39190980000001, val: 10, color: "#eeff00" },
+      { name: "14", lat: 46.10870750000001, lon: 13.39191189999999, val: 14, color: "#88ff00" },
+      { name: "0", lat: 46.10869930000001, lon: 13.39191329999998, val: 0, color: "#ff0000" },
+      { name: "15", lat: 46.10869030000003, lon: 13.3919144, val: 15, color: "#88ff00" },
+      { name: "7", lat: 46.10868299999998, lon: 13.3919159, val: 7, color: "#ffaa00" },
+      { name: "19", lat: 46.10867560000001, lon: 13.39191769999999, val: 19, color: "#00ff00" },
+      { name: "0", lat: 46.10866799999998, lon: 13.39191909999998, val: 0, color: "#ff0000" },
+      { name: "4", lat: 46.10865970000001, lon: 13.3919197, val: 4, color: "#ff6600" },
+      { name: "16", lat: 46.1086518, lon: 13.39192130000001, val: 16, color: "#44ff00" },
+      { name: "13", lat: 46.10864299999999, lon: 13.39192230000001, val: 13, color: "#aaff00" },
+      { name: "18", lat: 46.10863379999999, lon: 13.39192339999998, val: 18, color: "#00ff00" },
+      { name: "17", lat: 46.10862399999998, lon: 13.39192520000001, val: 17, color: "#44ff00" },
+      { name: "12", lat: 46.10861389999998, lon: 13.39192710000001, val: 12, color: "#aaff00" },
+      { name: "6", lat: 46.1086055, lon: 13.39192919999998, val: 6, color: "#ffaa00" },
+      { name: "15", lat: 46.10859690000001, lon: 13.39193059999998, val: 15, color: "#88ff00" },
+      { name: "16", lat: 46.10858930000002, lon: 13.39193150000001, val: 16, color: "#44ff00" },
+      { name: "15", lat: 46.10858160000002, lon: 13.39193240000001, val: 15, color: "#88ff00" },
+      { name: "20", lat: 46.10857329999997, lon: 13.3919333, val: 20, color: "#00ff00" },
+      { name: "19", lat: 46.10856550000001, lon: 13.39193549999998, val: 19, color: "#00ff00" },
+      { name: "1", lat: 46.10855680000001, lon: 13.39193750000003, val: 1, color: "#ff0000" },
+      { name: "17", lat: 46.10854829999999, lon: 13.3919391, val: 17, color: "#44ff00" },
+      { name: "12", lat: 46.1085407, lon: 13.39194040000003, val: 12, color: "#aaff00" },
+      { name: "20", lat: 46.1085335, lon: 13.3919415, val: 20, color: "#00ff00" },
+      { name: "19", lat: 46.10852790000002, lon: 13.39194309999997, val: 19, color: "#00ff00" },
+      { name: "2", lat: 46.10852109999998, lon: 13.3919444, val: 2, color: "#ff2200" },
+      { name: "8", lat: 46.10851439999998, lon: 13.39194529999999, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.10850750000001, lon: 13.39194710000002, val: 9, color: "#ffcc00" },
+      { name: "18", lat: 46.10849930000001, lon: 13.39194859999999, val: 18, color: "#00ff00" },
+      { name: "9", lat: 46.1084905, lon: 13.3919502, val: 9, color: "#ffcc00" },
+      { name: "13", lat: 46.10848250000002, lon: 13.39195190000002, val: 13, color: "#aaff00" },
+      { name: "6", lat: 46.10847660000001, lon: 13.39195299999999, val: 6, color: "#ffaa00" },
+      { name: "6", lat: 46.1084702, lon: 13.39195419999997, val: 6, color: "#ffaa00" },
+      { name: "11", lat: 46.10846379999999, lon: 13.39195520000001, val: 11, color: "#eeff00" },
+      { name: "4", lat: 46.10845730000001, lon: 13.39195689999999, val: 4, color: "#ff6600" },
+      { name: "20", lat: 46.10844960000001, lon: 13.3919584, val: 20, color: "#00ff00" },
+      { name: "20", lat: 46.1084417, lon: 13.39196019999999, val: 20, color: "#00ff00" },
+      { name: "0", lat: 46.1084325, lon: 13.39196110000002, val: 0, color: "#ff0000" },
+      { name: "4", lat: 46.10842419999999, lon: 13.39196259999999, val: 4, color: "#ff6600" },
+      { name: "6", lat: 46.10841620000001, lon: 13.39196449999998, val: 6, color: "#ffaa00" },
+      { name: "4", lat: 46.10840750000001, lon: 13.39196540000002, val: 4, color: "#ff6600" },
+      { name: "10", lat: 46.1083987, lon: 13.39196670000001, val: 10, color: "#eeff00" },
+      { name: "15", lat: 46.10839029999998, lon: 13.39196830000002, val: 15, color: "#88ff00" },
+      { name: "2", lat: 46.1083818, lon: 13.39196970000001, val: 2, color: "#ff2200" },
+      { name: "2", lat: 46.10837349999999, lon: 13.39197060000001, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.1083653, lon: 13.3919719, val: 18, color: "#00ff00" },
+      { name: "4", lat: 46.10835789999998, lon: 13.39197260000001, val: 4, color: "#ff6600" },
+      { name: "7", lat: 46.10835120000003, lon: 13.39197419999999, val: 7, color: "#ffaa00" },
+      { name: "19", lat: 46.1083427, lon: 13.39197519999999, val: 19, color: "#00ff00" },
+      { name: "2", lat: 46.108333, lon: 13.3919768, val: 2, color: "#ff2200" },
+      { name: "2", lat: 46.10832269999999, lon: 13.39197849999998, val: 2, color: "#ff2200" },
+      { name: "15", lat: 46.1083122, lon: 13.39198080000001, val: 15, color: "#88ff00" },
+      { name: "9", lat: 46.10830149999999, lon: 13.39198239999999, val: 9, color: "#ffcc00" },
+      { name: "2", lat: 46.10829230000003, lon: 13.39198460000001, val: 2, color: "#ff2200" },
+      { name: "9", lat: 46.10828290000001, lon: 13.39198660000001, val: 9, color: "#ffcc00" },
+      { name: "7", lat: 46.10827470000001, lon: 13.39198859999998, val: 7, color: "#ffaa00" },
+      { name: "8", lat: 46.10826740000001, lon: 13.39199040000001, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.10826029999998, lon: 13.39199199999998, val: 9, color: "#ffcc00" },
+      { name: "18", lat: 46.10825169999999, lon: 13.39199300000002, val: 18, color: "#00ff00" },
+      { name: "2", lat: 46.10824159999999, lon: 13.39199489999998, val: 2, color: "#ff2200" },
+      { name: "7", lat: 46.10822799999998, lon: 13.39199590000002, val: 7, color: "#ffaa00" },
+      { name: "8", lat: 46.10821549999999, lon: 13.39199769999997, val: 8, color: "#ffcc00" },
+      { name: "0", lat: 46.108204, lon: 13.39199989999999, val: 0, color: "#ff0000" },
+      { name: "17", lat: 46.10819309999997, lon: 13.39200179999999, val: 17, color: "#44ff00" },
+      { name: "7", lat: 46.10818030000004, lon: 13.39200269999999, val: 7, color: "#ffaa00" },
+      { name: "16", lat: 46.10816719999999, lon: 13.39200410000002, val: 16, color: "#44ff00" },
+      { name: "16", lat: 46.10815450000002, lon: 13.3920058, val: 16, color: "#44ff00" },
+      { name: "2", lat: 46.10814289999998, lon: 13.39200790000002, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.1081331, lon: 13.39201019999997, val: 18, color: "#00ff00" },
+      { name: "19", lat: 46.10812409999998, lon: 13.39201210000001, val: 19, color: "#00ff00" },
+      { name: "13", lat: 46.10811449999999, lon: 13.39201370000002, val: 13, color: "#aaff00" },
+      { name: "16", lat: 46.10810539999999, lon: 13.39201470000002, val: 16, color: "#44ff00" },
+      { name: "0", lat: 46.1080972, lon: 13.39201650000001, val: 0, color: "#ff0000" },
+      { name: "20", lat: 46.1080881, lon: 13.39201809999998, val: 20, color: "#00ff00" },
+      { name: "17", lat: 46.10807800000001, lon: 13.39201940000001, val: 17, color: "#44ff00" },
+      { name: "7", lat: 46.10806680000004, lon: 13.39202190000002, val: 7, color: "#ffaa00" },
+      { name: "7", lat: 46.10805419999999, lon: 13.39202439999998, val: 7, color: "#ffaa00" },
+      { name: "2", lat: 46.10804150000002, lon: 13.39202689999999, val: 2, color: "#ff2200" },
+      { name: "5", lat: 46.1080282, lon: 13.3920289, val: 5, color: "#ff6600" },
+      { name: "18", lat: 46.10801539999998, lon: 13.3920314, val: 18, color: "#00ff00" },
+      { name: "13", lat: 46.10800230000002, lon: 13.3920338, val: 13, color: "#aaff00" },
+      { name: "8", lat: 46.10799089999999, lon: 13.39203680000001, val: 8, color: "#ffcc00" },
+      { name: "8", lat: 46.10797919999998, lon: 13.3920395, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.10796709999998, lon: 13.39204239999999, val: 9, color: "#ffcc00" },
+      { name: "13", lat: 46.1079548, lon: 13.39204469999999, val: 13, color: "#aaff00" },
+      { name: "2", lat: 46.10794209999999, lon: 13.3920468, val: 2, color: "#ff2200" },
+      { name: "6", lat: 46.10793000000002, lon: 13.39204769999999, val: 6, color: "#ffaa00" },
+      { name: "2", lat: 46.10791820000001, lon: 13.39204989999998, val: 2, color: "#ff2200" },
+      { name: "14", lat: 46.107906, lon: 13.39205190000002, val: 14, color: "#88ff00" },
+      { name: "20", lat: 46.10789499999997, lon: 13.3920531, val: 20, color: "#00ff00" },
+      { name: "10", lat: 46.1078843, lon: 13.39205469999997, val: 10, color: "#eeff00" },
+      { name: "19", lat: 46.10787349999999, lon: 13.39205620000002, val: 19, color: "#00ff00" },
+      { name: "11", lat: 46.10786239999999, lon: 13.3920579, val: 11, color: "#eeff00" },
+      { name: "10", lat: 46.10785049999996, lon: 13.3920594, val: 10, color: "#eeff00" },
+      { name: "20", lat: 46.10783919999999, lon: 13.39206050000001, val: 20, color: "#00ff00" },
+      { name: "3", lat: 46.10782789999998, lon: 13.39206280000001, val: 3, color: "#ff2200" },
+      { name: "10", lat: 46.1078181, lon: 13.39206440000002, val: 10, color: "#eeff00" },
+      { name: "16", lat: 46.1078084, lon: 13.39206549999999, val: 16, color: "#44ff00" },
+      { name: "17", lat: 46.10779949999998, lon: 13.39206749999999, val: 17, color: "#44ff00" },
+      { name: "11", lat: 46.1077901, lon: 13.39206960000001, val: 11, color: "#eeff00" },
+      { name: "20", lat: 46.10778000000001, lon: 13.39207110000001, val: 20, color: "#00ff00" },
+      { name: "6", lat: 46.10777130000001, lon: 13.39207300000001, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.10776270000002, lon: 13.3920743, val: 0, color: "#ff0000" },
+      { name: "17", lat: 46.10775519999999, lon: 13.39207500000001, val: 17, color: "#44ff00" },
+      { name: "15", lat: 46.1077485, lon: 13.39207590000001, val: 15, color: "#88ff00" },
+      { name: "13", lat: 46.10774059999999, lon: 13.39207659999999, val: 13, color: "#aaff00" },
+      { name: "2", lat: 46.10773099999999, lon: 13.39207749999998, val: 2, color: "#ff2200" },
+      { name: "20", lat: 46.10772039999999, lon: 13.39207899999998, val: 20, color: "#00ff00" },
+      { name: "0", lat: 46.10770830000003, lon: 13.39208080000001, val: 0, color: "#ff0000" },
+      { name: "19", lat: 46.10769569999999, lon: 13.39208189999999, val: 19, color: "#00ff00" },
+      { name: "6", lat: 46.10768550000002, lon: 13.39208439999999, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.107676, lon: 13.3920855, val: 0, color: "#ff0000" },
+      { name: "4", lat: 46.10766650000001, lon: 13.39208669999998, val: 4, color: "#ff6600" },
+      { name: "13", lat: 46.10765659999999, lon: 13.39208730000003, val: 13, color: "#aaff00" },
+      { name: "0", lat: 46.10764689999998, lon: 13.39208769999999, val: 0, color: "#ff0000" },
+      { name: "6", lat: 46.1076369, lon: 13.3920893, val: 6, color: "#ffaa00" },
+      { name: "13", lat: 46.10762700000002, lon: 13.39209099999998, val: 13, color: "#aaff00" },
+      { name: "13", lat: 46.10762210000001, lon: 13.39209160000003, val: 13, color: "#aaff00" },
+      { name: "0", lat: 46.10875970000001, lon: 13.3918686, val: 0, color: "#ff0000" },
+      { name: "19", lat: 46.10875889999998, lon: 13.39186870000001, val: 19, color: "#00ff00" },
+      { name: "9", lat: 46.10875490000002, lon: 13.39186920000001, val: 9, color: "#ffcc00" },
+      { name: "6", lat: 46.10874960000002, lon: 13.39187, val: 6, color: "#ffaa00" },
+      { name: "16", lat: 46.1087422, lon: 13.3918715, val: 16, color: "#44ff00" },
+      { name: "19", lat: 46.10873429999999, lon: 13.39187310000002, val: 19, color: "#00ff00" },
+      { name: "10", lat: 46.10872689999998, lon: 13.3918744, val: 10, color: "#eeff00" },
+      { name: "4", lat: 46.1087209, lon: 13.39187609999998, val: 4, color: "#ff6600" },
+      { name: "12", lat: 46.1087146, lon: 13.39187740000001, val: 12, color: "#aaff00" },
+      { name: "11", lat: 46.10870679999999, lon: 13.3918787, val: 11, color: "#eeff00" },
+      { name: "15", lat: 46.10869899999999, lon: 13.39188039999998, val: 15, color: "#88ff00" },
+      { name: "16", lat: 46.10869059999997, lon: 13.39188179999998, val: 16, color: "#44ff00" },
+      { name: "3", lat: 46.10868249999998, lon: 13.39188360000001, val: 3, color: "#ff2200" },
+      { name: "4", lat: 46.10867460000001, lon: 13.39188410000001, val: 4, color: "#ff6600" },
+      { name: "9", lat: 46.10866809999999, lon: 13.3918845, val: 9, color: "#ffcc00" },
+      { name: "18", lat: 46.10866029999998, lon: 13.39188569999998, val: 18, color: "#00ff00" },
+      { name: "14", lat: 46.10865150000001, lon: 13.39188719999998, val: 14, color: "#88ff00" },
+      { name: "5", lat: 46.10864249999999, lon: 13.39188910000002, val: 5, color: "#ff6600" },
+      { name: "5", lat: 46.10863369999998, lon: 13.39189060000002, val: 5, color: "#ff6600" },
+      { name: "10", lat: 46.10862560000002, lon: 13.39189259999999, val: 10, color: "#eeff00" },
+      { name: "11", lat: 46.10861749999999, lon: 13.39189409999999, val: 11, color: "#eeff00" },
+      { name: "1", lat: 46.10860809999998, lon: 13.39189540000002, val: 1, color: "#ff0000" },
+      { name: "0", lat: 46.10859829999997, lon: 13.39189640000003, val: 0, color: "#ff0000" },
+      { name: "11", lat: 46.1085885, lon: 13.39189870000002, val: 11, color: "#eeff00" },
+      { name: "14", lat: 46.1085779, lon: 13.3919004, val: 14, color: "#88ff00" },
+      { name: "0", lat: 46.10856799999998, lon: 13.39190160000001, val: 0, color: "#ff0000" },
+      { name: "19", lat: 46.10855839999999, lon: 13.3919029, val: 19, color: "#00ff00" },
+      { name: "8", lat: 46.10855010000002, lon: 13.39190469999999, val: 8, color: "#ffcc00" },
+      { name: "1", lat: 46.10854099999998, lon: 13.3919058, val: 1, color: "#ff0000" },
+      { name: "3", lat: 46.10853429999999, lon: 13.39190759999999, val: 3, color: "#ff2200" },
+      { name: "14", lat: 46.10852709999999, lon: 13.39190969999997, val: 14, color: "#88ff00" },
+      { name: "6", lat: 46.10851910000001, lon: 13.39191089999998, val: 6, color: "#ffaa00" },
+      { name: "8", lat: 46.10851090000001, lon: 13.39191260000001, val: 8, color: "#ffcc00" },
+      { name: "12", lat: 46.10850229999998, lon: 13.39191420000002, val: 12, color: "#aaff00" },
+      { name: "20", lat: 46.1084924, lon: 13.39191550000001, val: 20, color: "#00ff00" },
+      { name: "20", lat: 46.10848319999999, lon: 13.39191710000002, val: 20, color: "#00ff00" },
+      { name: "19", lat: 46.10847380000002, lon: 13.3919193, val: 19, color: "#00ff00" },
+      { name: "8", lat: 46.10846520000003, lon: 13.39192109999999, val: 8, color: "#ffcc00" },
+      { name: "20", lat: 46.10845560000003, lon: 13.3919217, val: 20, color: "#00ff00" },
+      { name: "5", lat: 46.10844729999998, lon: 13.3919231, val: 5, color: "#ff6600" },
+      { name: "4", lat: 46.10844090000001, lon: 13.39192480000002, val: 4, color: "#ff6600" },
+      { name: "14", lat: 46.1084334, lon: 13.39192620000001, val: 14, color: "#88ff00" },
+      { name: "9", lat: 46.1084253, lon: 13.39192810000001, val: 9, color: "#ffcc00" },
+      { name: "17", lat: 46.10841499999999, lon: 13.39192929999999, val: 17, color: "#44ff00" },
+      { name: "16", lat: 46.10840510000001, lon: 13.39193079999999, val: 16, color: "#44ff00" },
+      { name: "1", lat: 46.1083953, lon: 13.3919323, val: 1, color: "#ff0000" },
+      { name: "19", lat: 46.10838449999999, lon: 13.3919338, val: 19, color: "#00ff00" },
+      { name: "5", lat: 46.10837240000002, lon: 13.39193410000003, val: 5, color: "#ff6600" },
+      { name: "16", lat: 46.10836239999999, lon: 13.39193530000001, val: 16, color: "#44ff00" },
+      { name: "18", lat: 46.10835170000003, lon: 13.39193649999999, val: 18, color: "#00ff00" },
+      { name: "11", lat: 46.10834049999998, lon: 13.3919372, val: 11, color: "#eeff00" },
+      { name: "3", lat: 46.10832930000002, lon: 13.39193849999999, val: 3, color: "#ff2200" },
+      { name: "10", lat: 46.10831730000002, lon: 13.39194040000003, val: 10, color: "#eeff00" },
+      { name: "6", lat: 46.10830679999999, lon: 13.39194239999999, val: 6, color: "#ffaa00" },
+      { name: "1", lat: 46.10829749999998, lon: 13.3919439, val: 1, color: "#ff0000" },
+      { name: "4", lat: 46.10828889999999, lon: 13.39194479999999, val: 4, color: "#ff6600" },
+      { name: "16", lat: 46.10828209999998, lon: 13.39194610000002, val: 16, color: "#44ff00" },
+      { name: "4", lat: 46.10827439999998, lon: 13.3919478, val: 4, color: "#ff6600" },
+      { name: "13", lat: 46.1082669, lon: 13.3919492, val: 13, color: "#aaff00" },
+      { name: "5", lat: 46.10825820000001, lon: 13.39195109999999, val: 5, color: "#ff6600" },
+      { name: "6", lat: 46.10824969999998, lon: 13.39195280000002, val: 6, color: "#ffaa00" },
+      { name: "10", lat: 46.1082413, lon: 13.39195489999999, val: 10, color: "#eeff00" },
+      { name: "14", lat: 46.10823070000001, lon: 13.39195679999999, val: 14, color: "#88ff00" },
+      { name: "5", lat: 46.10822179999999, lon: 13.39195899999997, val: 5, color: "#ff6600" },
+      { name: "8", lat: 46.10821309999999, lon: 13.39196100000001, val: 8, color: "#ffcc00" },
+      { name: "17", lat: 46.10820389999999, lon: 13.3919618, val: 17, color: "#44ff00" },
+      { name: "0", lat: 46.10819590000001, lon: 13.3919633, val: 0, color: "#ff0000" },
+      { name: "3", lat: 46.10818780000002, lon: 13.3919661, val: 3, color: "#ff2200" },
+      { name: "20", lat: 46.10817879999999, lon: 13.39196789999999, val: 20, color: "#00ff00" },
+      { name: "2", lat: 46.1081688, lon: 13.39196970000001, val: 2, color: "#ff2200" },
+      { name: "9", lat: 46.1081587, lon: 13.3919724, val: 9, color: "#ffcc00" },
+      { name: "13", lat: 46.10814760000001, lon: 13.3919743, val: 13, color: "#aaff00" },
+      { name: "17", lat: 46.10813610000002, lon: 13.39197590000001, val: 17, color: "#44ff00" },
+      { name: "2", lat: 46.1081263, lon: 13.39197809999999, val: 2, color: "#ff2200" },
+      { name: "17", lat: 46.10811739999998, lon: 13.39197999999999, val: 17, color: "#44ff00" },
+      { name: "0", lat: 46.10810919999999, lon: 13.39198130000002, val: 0, color: "#ff0000" },
+      { name: "17", lat: 46.10810000000002, lon: 13.39198289999999, val: 17, color: "#44ff00" },
+      { name: "8", lat: 46.1080905, lon: 13.39198440000003, val: 8, color: "#ffcc00" },
+      { name: "18", lat: 46.10808200000002, lon: 13.39198610000001, val: 18, color: "#00ff00" },
+      { name: "13", lat: 46.10807140000001, lon: 13.39198700000001, val: 13, color: "#aaff00" },
+      { name: "18", lat: 46.10806020000001, lon: 13.39198870000003, val: 18, color: "#00ff00" },
+      { name: "5", lat: 46.10805100000001, lon: 13.3919908, val: 5, color: "#ff6600" },
+      { name: "13", lat: 46.10804259999999, lon: 13.39199210000003, val: 13, color: "#aaff00" },
+      { name: "8", lat: 46.1080345, lon: 13.39199359999999, val: 8, color: "#ffcc00" },
+      { name: "8", lat: 46.1080267, lon: 13.39199430000001, val: 8, color: "#ffcc00" },
+      { name: "16", lat: 46.10801910000001, lon: 13.3919961, val: 16, color: "#44ff00" },
+      { name: "12", lat: 46.10800919999998, lon: 13.39199780000002, val: 12, color: "#aaff00" },
+      { name: "19", lat: 46.10799739999997, lon: 13.39199989999999, val: 19, color: "#00ff00" },
+      { name: "18", lat: 46.10798690000002, lon: 13.39200179999999, val: 18, color: "#00ff00" },
+      { name: "19", lat: 46.10797660000001, lon: 13.3920038, val: 19, color: "#00ff00" },
+      { name: "18", lat: 46.10796629999999, lon: 13.39200460000002, val: 18, color: "#00ff00" },
+      { name: "3", lat: 46.1079562, lon: 13.39200600000002, val: 3, color: "#ff2200" },
+      { name: "16", lat: 46.10794540000002, lon: 13.39200730000001, val: 16, color: "#44ff00" },
+      { name: "2", lat: 46.10793610000001, lon: 13.39200809999999, val: 2, color: "#ff2200" },
+      { name: "4", lat: 46.10792599999998, lon: 13.39200930000001, val: 4, color: "#ff6600" },
+      { name: "9", lat: 46.10791639999998, lon: 13.39201080000002, val: 9, color: "#ffcc00" },
+      { name: "5", lat: 46.10790769999998, lon: 13.39201170000001, val: 5, color: "#ff6600" },
+      { name: "15", lat: 46.10789859999998, lon: 13.39201309999997, val: 15, color: "#88ff00" },
+      { name: "2", lat: 46.10789, lon: 13.39201410000001, val: 2, color: "#ff2200" },
+      { name: "8", lat: 46.10788240000001, lon: 13.3920154, val: 8, color: "#ffcc00" },
+      { name: "13", lat: 46.10787429999998, lon: 13.39201619999999, val: 13, color: "#aaff00" },
+      { name: "17", lat: 46.1078659, lon: 13.39201769999999, val: 17, color: "#44ff00" },
+      { name: "2", lat: 46.10785520000003, lon: 13.39201900000002, val: 2, color: "#ff2200" },
+      { name: "12", lat: 46.10784390000002, lon: 13.39202109999999, val: 12, color: "#aaff00" },
+      { name: "14", lat: 46.10783279999998, lon: 13.39202370000001, val: 14, color: "#88ff00" },
+      { name: "14", lat: 46.1078205, lon: 13.39202639999999, val: 14, color: "#88ff00" },
+      { name: "17", lat: 46.1078084, lon: 13.3920284, val: 17, color: "#44ff00" },
+      { name: "4", lat: 46.10779700000001, lon: 13.39203029999999, val: 4, color: "#ff6600" },
+      { name: "11", lat: 46.10778729999997, lon: 13.39203240000001, val: 11, color: "#eeff00" },
+      { name: "15", lat: 46.10777830000003, lon: 13.39203349999998, val: 15, color: "#88ff00" },
+      { name: "19", lat: 46.10777109999999, lon: 13.39203530000001, val: 19, color: "#00ff00" },
+      { name: "20", lat: 46.10776310000001, lon: 13.3920367, val: 20, color: "#00ff00" },
+      { name: "17", lat: 46.10775500000002, lon: 13.3920372, val: 17, color: "#44ff00" },
+      { name: "16", lat: 46.10774670000001, lon: 13.39203770000001, val: 16, color: "#44ff00" },
+      { name: "2", lat: 46.10773799999997, lon: 13.3920396, val: 2, color: "#ff2200" },
+      { name: "2", lat: 46.10772739999997, lon: 13.39204079999998, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.1077167, lon: 13.39204280000003, val: 18, color: "#00ff00" },
+      { name: "9", lat: 46.1077041, lon: 13.39204429999999, val: 9, color: "#ffcc00" },
+      { name: "18", lat: 46.107691, lon: 13.39204520000003, val: 18, color: "#00ff00" },
+      { name: "19", lat: 46.10767959999998, lon: 13.39204699999998, val: 19, color: "#00ff00" },
+      { name: "9", lat: 46.10766779999999, lon: 13.39204840000001, val: 9, color: "#ffcc00" },
+      { name: "3", lat: 46.1076558, lon: 13.39204989999998, val: 3, color: "#ff2200" },
+      { name: "12", lat: 46.10764539999998, lon: 13.39205149999999, val: 12, color: "#aaff00" },
+      { name: "2", lat: 46.10763589999999, lon: 13.39205349999999, val: 2, color: "#ff2200" },
+      { name: "16", lat: 46.10762769999999, lon: 13.39205489999999, val: 16, color: "#44ff00" },
+      { name: "8", lat: 46.10761880000002, lon: 13.3920569, val: 8, color: "#ffcc00" },
+      { name: "6", lat: 46.10760950000001, lon: 13.39205820000002, val: 6, color: "#ffaa00" },
+      { name: "3", lat: 46.1075998, lon: 13.39205979999999, val: 3, color: "#ff2200" },
+      { name: "11", lat: 46.10759260000001, lon: 13.39206119999999, val: 11, color: "#eeff00" },
+      { name: "12", lat: 46.10875599999999, lon: 13.3918357, val: 12, color: "#aaff00" },
+      { name: "5", lat: 46.10875549999999, lon: 13.3918357, val: 5, color: "#ff6600" },
+      { name: "16", lat: 46.10875409999999, lon: 13.39183589999998, val: 16, color: "#44ff00" },
+      { name: "18", lat: 46.1087475, lon: 13.39183639999998, val: 18, color: "#00ff00" },
+      { name: "19", lat: 46.10873860000002, lon: 13.39183700000003, val: 19, color: "#00ff00" },
+      { name: "12", lat: 46.10872880000002, lon: 13.39183820000001, val: 12, color: "#aaff00" },
+      { name: "17", lat: 46.10872159999998, lon: 13.39183949999999, val: 17, color: "#44ff00" },
+      { name: "4", lat: 46.10871580000002, lon: 13.39184039999999, val: 4, color: "#ff6600" },
+      { name: "0", lat: 46.10871090000001, lon: 13.39184060000001, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.1087059, lon: 13.39184130000002, val: 10, color: "#eeff00" },
+      { name: "20", lat: 46.10870069999996, lon: 13.39184210000001, val: 20, color: "#00ff00" },
+      { name: "4", lat: 46.10869390000001, lon: 13.39184279999999, val: 4, color: "#ff6600" },
+      { name: "14", lat: 46.1086876, lon: 13.39184370000002, val: 14, color: "#88ff00" },
+      { name: "4", lat: 46.10868119999999, lon: 13.3918449, val: 4, color: "#ff6600" },
+      { name: "12", lat: 46.1086754, lon: 13.3918458, val: 12, color: "#aaff00" },
+      { name: "3", lat: 46.10866849999998, lon: 13.39184669999999, val: 3, color: "#ff2200" },
+      { name: "13", lat: 46.10866060000001, lon: 13.3918478, val: 13, color: "#aaff00" },
+      { name: "5", lat: 46.10865259999999, lon: 13.39185029999997, val: 5, color: "#ff6600" },
+      { name: "11", lat: 46.1086451, lon: 13.3918512, val: 11, color: "#eeff00" },
+      { name: "11", lat: 46.10863760000002, lon: 13.39185290000002, val: 11, color: "#eeff00" },
+      { name: "19", lat: 46.10863040000002, lon: 13.3918546, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.1086233, lon: 13.39185520000001, val: 17, color: "#44ff00" },
+      { name: "0", lat: 46.1086176, lon: 13.39185670000002, val: 0, color: "#ff0000" },
+      { name: "15", lat: 46.10861040000001, lon: 13.3918579, val: 15, color: "#88ff00" },
+      { name: "11", lat: 46.10860170000001, lon: 13.39185910000002, val: 11, color: "#eeff00" },
+      { name: "11", lat: 46.10859369999999, lon: 13.39186050000001, val: 11, color: "#eeff00" },
+      { name: "7", lat: 46.10858549999999, lon: 13.39186169999999, val: 7, color: "#ffaa00" },
+      { name: "7", lat: 46.10857800000001, lon: 13.39186309999999, val: 7, color: "#ffaa00" },
+      { name: "20", lat: 46.10857049999998, lon: 13.39186449999998, val: 20, color: "#00ff00" },
+      { name: "6", lat: 46.10856160000001, lon: 13.3918662, val: 6, color: "#ffaa00" },
+      { name: "6", lat: 46.10855190000001, lon: 13.3918676, val: 6, color: "#ffaa00" },
+      { name: "0", lat: 46.10854230000001, lon: 13.39186929999998, val: 0, color: "#ff0000" },
+      { name: "1", lat: 46.10853309999997, lon: 13.39187129999999, val: 1, color: "#ff0000" },
+      { name: "7", lat: 46.10852360000002, lon: 13.39187350000001, val: 7, color: "#ffaa00" },
+      { name: "4", lat: 46.1085132, lon: 13.39187419999999, val: 4, color: "#ff6600" },
+      { name: "2", lat: 46.10850490000004, lon: 13.39187570000003, val: 2, color: "#ff2200" },
+      { name: "2", lat: 46.10849749999998, lon: 13.39187669999999, val: 2, color: "#ff2200" },
+      { name: "0", lat: 46.10849129999999, lon: 13.3918777, val: 0, color: "#ff0000" },
+      { name: "8", lat: 46.10848250000002, lon: 13.39187849999998, val: 8, color: "#ffcc00" },
+      { name: "16", lat: 46.10847569999998, lon: 13.3918806, val: 16, color: "#44ff00" },
+      { name: "15", lat: 46.10846690000001, lon: 13.39188139999998, val: 15, color: "#88ff00" },
+      { name: "20", lat: 46.10845730000001, lon: 13.39188320000001, val: 20, color: "#00ff00" },
+      { name: "12", lat: 46.10844760000001, lon: 13.39188460000001, val: 12, color: "#aaff00" },
+      { name: "15", lat: 46.10843900000002, lon: 13.3918864, val: 15, color: "#88ff00" },
+      { name: "11", lat: 46.10842999999999, lon: 13.39188719999998, val: 11, color: "#eeff00" },
+      { name: "16", lat: 46.10842079999999, lon: 13.3918884, val: 16, color: "#44ff00" },
+      { name: "6", lat: 46.10841210000003, lon: 13.39188940000001, val: 6, color: "#ffaa00" },
+      { name: "9", lat: 46.1084045, lon: 13.39189119999999, val: 9, color: "#ffcc00" },
+      { name: "15", lat: 46.1083972, lon: 13.3918917, val: 15, color: "#88ff00" },
+      { name: "10", lat: 46.10839020000002, lon: 13.39189239999997, val: 10, color: "#eeff00" },
+      { name: "0", lat: 46.10838290000001, lon: 13.39189250000002, val: 0, color: "#ff0000" },
+      { name: "14", lat: 46.10837589999999, lon: 13.39189380000001, val: 14, color: "#88ff00" },
+      { name: "18", lat: 46.10836930000001, lon: 13.39189529999997, val: 18, color: "#00ff00" },
+      { name: "6", lat: 46.10836130000002, lon: 13.39189640000003, val: 6, color: "#ffaa00" },
+      { name: "20", lat: 46.10835170000003, lon: 13.3918975, val: 20, color: "#00ff00" },
+      { name: "10", lat: 46.10834230000001, lon: 13.3918995, val: 10, color: "#eeff00" },
+      { name: "19", lat: 46.108332, lon: 13.39190170000002, val: 19, color: "#00ff00" },
+      { name: "7", lat: 46.108321, lon: 13.39190319999999, val: 7, color: "#ffaa00" },
+      { name: "5", lat: 46.10830990000001, lon: 13.3919053, val: 5, color: "#ff6600" },
+      { name: "0", lat: 46.1082987, lon: 13.39190709999999, val: 0, color: "#ff0000" },
+      { name: "2", lat: 46.10828870000001, lon: 13.3919087, val: 2, color: "#ff2200" },
+      { name: "1", lat: 46.1082799, lon: 13.3919106, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.1082712, lon: 13.39191189999999, val: 18, color: "#00ff00" },
+      { name: "14", lat: 46.10826259999997, lon: 13.39191370000002, val: 14, color: "#88ff00" },
+      { name: "20", lat: 46.10825440000001, lon: 13.391915, val: 20, color: "#00ff00" },
+      { name: "1", lat: 46.1082455, lon: 13.3919164, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.10823669999998, lon: 13.39191790000001, val: 18, color: "#00ff00" },
+      { name: "1", lat: 46.1082272, lon: 13.39191999999998, val: 1, color: "#ff0000" },
+      { name: "15", lat: 46.10821720000001, lon: 13.39192159999999, val: 15, color: "#88ff00" },
+      { name: "12", lat: 46.1082055, lon: 13.3919232, val: 12, color: "#aaff00" },
+      { name: "12", lat: 46.10819329999999, lon: 13.39192500000003, val: 12, color: "#aaff00" },
+      { name: "0", lat: 46.10818200000001, lon: 13.39192689999999, val: 0, color: "#ff0000" },
+      { name: "16", lat: 46.10817040000001, lon: 13.39192960000002, val: 16, color: "#44ff00" },
+      { name: "13", lat: 46.10816130000002, lon: 13.39193119999999, val: 13, color: "#aaff00" },
+      { name: "2", lat: 46.10815199999997, lon: 13.39193369999999, val: 2, color: "#ff2200" },
+      { name: "1", lat: 46.10814280000001, lon: 13.3919357, val: 1, color: "#ff0000" },
+      { name: "2", lat: 46.10813339999999, lon: 13.3919376, val: 2, color: "#ff2200" },
+      { name: "12", lat: 46.10812310000001, lon: 13.39193879999998, val: 12, color: "#aaff00" },
+      { name: "0", lat: 46.10811169999999, lon: 13.39194020000001, val: 0, color: "#ff0000" },
+      { name: "13", lat: 46.10810099999999, lon: 13.391942, val: 13, color: "#aaff00" },
+      { name: "13", lat: 46.10809019999997, lon: 13.39194379999999, val: 13, color: "#aaff00" },
+      { name: "6", lat: 46.10808070000003, lon: 13.39194579999999, val: 6, color: "#ffaa00" },
+      { name: "19", lat: 46.1080731, lon: 13.3919473, val: 19, color: "#00ff00" },
+      { name: "18", lat: 46.10806550000001, lon: 13.3919487, val: 18, color: "#00ff00" },
+      { name: "2", lat: 46.1080576, lon: 13.39195050000002, val: 2, color: "#ff2200" },
+      { name: "5", lat: 46.1080494, lon: 13.39195249999999, val: 5, color: "#ff6600" },
+      { name: "11", lat: 46.10803919999999, lon: 13.39195399999999, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10802959999999, lon: 13.391956, val: 18, color: "#00ff00" },
+      { name: "5", lat: 46.10801970000001, lon: 13.39195810000001, val: 5, color: "#ff6600" },
+      { name: "15", lat: 46.108007, lon: 13.39195950000001, val: 15, color: "#88ff00" },
+      { name: "9", lat: 46.1079949, lon: 13.39196150000001, val: 9, color: "#ffcc00" },
+      { name: "11", lat: 46.10798360000003, lon: 13.39196290000001, val: 11, color: "#eeff00" },
+      { name: "16", lat: 46.10797380000002, lon: 13.39196449999998, val: 16, color: "#44ff00" },
+      { name: "11", lat: 46.1079635, lon: 13.3919666, val: 11, color: "#eeff00" },
+      { name: "16", lat: 46.10795250000001, lon: 13.39196830000002, val: 16, color: "#44ff00" },
+      { name: "11", lat: 46.1079423, lon: 13.39197010000001, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10793180000002, lon: 13.3919724, val: 18, color: "#00ff00" },
+      { name: "15", lat: 46.1079209, lon: 13.39197409999998, val: 15, color: "#88ff00" },
+      { name: "5", lat: 46.10790950000001, lon: 13.39197600000002, val: 5, color: "#ff6600" },
+      { name: "1", lat: 46.10789999999999, lon: 13.39197759999999, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.10788930000002, lon: 13.3919787, val: 18, color: "#00ff00" },
+      { name: "9", lat: 46.10787979999999, lon: 13.39197930000001, val: 9, color: "#ffcc00" },
+      { name: "14", lat: 46.10786849999997, lon: 13.39198080000001, val: 14, color: "#88ff00" },
+      { name: "11", lat: 46.10785749999999, lon: 13.39198279999998, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10784380000001, lon: 13.39198519999998, val: 18, color: "#00ff00" },
+      { name: "13", lat: 46.10783190000002, lon: 13.39198669999998, val: 13, color: "#aaff00" },
+      { name: "0", lat: 46.10782069999998, lon: 13.39198850000001, val: 0, color: "#ff0000" },
+      { name: "8", lat: 46.10781040000001, lon: 13.39199009999998, val: 8, color: "#ffcc00" },
+      { name: "10", lat: 46.10779909999999, lon: 13.39199149999998, val: 10, color: "#eeff00" },
+      { name: "8", lat: 46.10778679999997, lon: 13.3919932, val: 8, color: "#ffcc00" },
+      { name: "20", lat: 46.10777669999997, lon: 13.39199540000002, val: 20, color: "#00ff00" },
+      { name: "6", lat: 46.10776629999999, lon: 13.39199690000003, val: 6, color: "#ffaa00" },
+      { name: "13", lat: 46.10775580000001, lon: 13.39199889999999, val: 13, color: "#aaff00" },
+      { name: "18", lat: 46.1077466, lon: 13.39200029999999, val: 18, color: "#00ff00" },
+      { name: "14", lat: 46.1077365, lon: 13.39200179999999, val: 14, color: "#88ff00" },
+      { name: "6", lat: 46.10772689999997, lon: 13.39200299999997, val: 6, color: "#ffaa00" },
+      { name: "5", lat: 46.10771650000003, lon: 13.39200419999999, val: 5, color: "#ff6600" },
+      { name: "11", lat: 46.10770529999998, lon: 13.39200609999999, val: 11, color: "#eeff00" },
+      { name: "19", lat: 46.1076949, lon: 13.39200809999999, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.1076833, lon: 13.39200980000001, val: 17, color: "#44ff00" },
+      { name: "18", lat: 46.10767240000002, lon: 13.392012, val: 18, color: "#00ff00" },
+      { name: "12", lat: 46.1076606, lon: 13.39201379999999, val: 12, color: "#aaff00" },
+      { name: "13", lat: 46.10765010000001, lon: 13.39201600000001, val: 13, color: "#aaff00" },
+      { name: "7", lat: 46.10763969999999, lon: 13.3920174, val: 7, color: "#ffaa00" },
+      { name: "15", lat: 46.10763090000002, lon: 13.39201909999998, val: 15, color: "#88ff00" },
+      { name: "8", lat: 46.10762329999999, lon: 13.39202040000001, val: 8, color: "#ffcc00" },
+      { name: "11", lat: 46.10761509999999, lon: 13.39202140000002, val: 11, color: "#eeff00" },
+      { name: "2", lat: 46.10760779999999, lon: 13.39202240000002, val: 2, color: "#ff2200" },
+      { name: "5", lat: 46.10759960000003, lon: 13.39202349999999, val: 5, color: "#ff6600" },
+      { name: "13", lat: 46.1075915, lon: 13.3920241, val: 13, color: "#aaff00" },
+      { name: "7", lat: 46.1075843, lon: 13.39202570000001, val: 7, color: "#ffaa00" },
+      { name: "18", lat: 46.10757950000001, lon: 13.3920285, val: 18, color: "#00ff00" },
+      { name: "11", lat: 46.1075731, lon: 13.39203019999998, val: 11, color: "#eeff00" },
+      { name: "1", lat: 46.1075727, lon: 13.39203029999999, val: 1, color: "#ff0000" },
+      { name: "11", lat: 46.10876310000001, lon: 13.39179889999999, val: 11, color: "#eeff00" },
+      { name: "0", lat: 46.1087624, lon: 13.39179880000002, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.1087605, lon: 13.391799, val: 10, color: "#eeff00" },
+      { name: "12", lat: 46.10875479999996, lon: 13.39179920000002, val: 12, color: "#aaff00" },
+      { name: "4", lat: 46.10874710000001, lon: 13.3918, val: 4, color: "#ff6600" },
+      { name: "8", lat: 46.10874150000002, lon: 13.3918014, val: 8, color: "#ffcc00" },
+      { name: "17", lat: 46.1087363, lon: 13.3918029, val: 17, color: "#44ff00" },
+      { name: "7", lat: 46.10873140000003, lon: 13.39180360000002, val: 7, color: "#ffaa00" },
+      { name: "14", lat: 46.10872419999999, lon: 13.39180469999999, val: 14, color: "#88ff00" },
+      { name: "9", lat: 46.10871639999998, lon: 13.3918072, val: 9, color: "#ffcc00" },
+      { name: "6", lat: 46.10870919999999, lon: 13.3918082, val: 6, color: "#ffaa00" },
+      { name: "16", lat: 46.108703, lon: 13.39180939999998, val: 16, color: "#44ff00" },
+      { name: "2", lat: 46.10869630000001, lon: 13.39181049999999, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.10868740000002, lon: 13.3918121, val: 18, color: "#00ff00" },
+      { name: "3", lat: 46.10868060000002, lon: 13.39181310000001, val: 3, color: "#ff2200" },
+      { name: "0", lat: 46.10867289999999, lon: 13.3918149, val: 0, color: "#ff0000" },
+      { name: "1", lat: 46.10866410000001, lon: 13.39181680000003, val: 1, color: "#ff0000" },
+      { name: "19", lat: 46.1086562, lon: 13.39181840000001, val: 19, color: "#00ff00" },
+      { name: "18", lat: 46.10864900000001, lon: 13.39181990000001, val: 18, color: "#00ff00" },
+      { name: "1", lat: 46.10864100000002, lon: 13.39182130000001, val: 1, color: "#ff0000" },
+      { name: "1", lat: 46.1086325, lon: 13.3918227, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.10862509999998, lon: 13.39182389999998, val: 18, color: "#00ff00" },
+      { name: "8", lat: 46.1086189, lon: 13.39182590000003, val: 8, color: "#ffcc00" },
+      { name: "0", lat: 46.10861059999998, lon: 13.39182710000001, val: 0, color: "#ff0000" },
+      { name: "18", lat: 46.10860270000001, lon: 13.391829, val: 18, color: "#00ff00" },
+      { name: "19", lat: 46.10859360000002, lon: 13.39183079999999, val: 19, color: "#00ff00" },
+      { name: "11", lat: 46.10858580000001, lon: 13.39183220000003, val: 11, color: "#eeff00" },
+      { name: "16", lat: 46.10858009999998, lon: 13.39183539999997, val: 16, color: "#44ff00" },
+      { name: "8", lat: 46.10857270000001, lon: 13.39183689999998, val: 8, color: "#ffcc00" },
+      { name: "11", lat: 46.10856519999999, lon: 13.39183799999999, val: 11, color: "#eeff00" },
+      { name: "13", lat: 46.10855730000002, lon: 13.39183920000001, val: 13, color: "#aaff00" },
+      { name: "15", lat: 46.10854829999999, lon: 13.39184069999997, val: 15, color: "#88ff00" },
+      { name: "5", lat: 46.1085398, lon: 13.39184210000001, val: 5, color: "#ff6600" },
+      { name: "18", lat: 46.10853320000002, lon: 13.39184370000002, val: 18, color: "#00ff00" },
+      { name: "1", lat: 46.10852690000002, lon: 13.39184500000001, val: 1, color: "#ff0000" },
+      { name: "19", lat: 46.10852079999999, lon: 13.39184640000001, val: 19, color: "#00ff00" },
+      { name: "20", lat: 46.1085142, lon: 13.39184859999999, val: 20, color: "#00ff00" },
+      { name: "15", lat: 46.10850719999998, lon: 13.3918492, val: 15, color: "#88ff00" },
+      { name: "9", lat: 46.1085006, lon: 13.3918507, val: 9, color: "#ffcc00" },
+      { name: "5", lat: 46.1084925, lon: 13.39185180000001, val: 5, color: "#ff6600" },
+      { name: "19", lat: 46.10848250000002, lon: 13.39185299999999, val: 19, color: "#00ff00" },
+      { name: "10", lat: 46.10847370000001, lon: 13.39185420000001, val: 10, color: "#eeff00" },
+      { name: "19", lat: 46.10846769999999, lon: 13.3918555, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.108462, lon: 13.3918565, val: 17, color: "#44ff00" },
+      { name: "14", lat: 46.1084562, lon: 13.39185720000002, val: 14, color: "#88ff00" },
+      { name: "3", lat: 46.10845050000001, lon: 13.39185779999999, val: 3, color: "#ff2200" },
+      { name: "3", lat: 46.1084431, lon: 13.39185860000002, val: 3, color: "#ff2200" },
+      { name: "12", lat: 46.10843420000002, lon: 13.3918599, val: 12, color: "#aaff00" },
+      { name: "7", lat: 46.10842419999999, lon: 13.39186109999998, val: 7, color: "#ffaa00" },
+      { name: "13", lat: 46.10841249999999, lon: 13.3918623, val: 13, color: "#aaff00" },
+      { name: "11", lat: 46.10840109999999, lon: 13.39186390000001, val: 11, color: "#eeff00" },
+      { name: "11", lat: 46.10838989999999, lon: 13.39186589999998, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10838000000001, lon: 13.39186749999999, val: 18, color: "#00ff00" },
+      { name: "13", lat: 46.10836930000001, lon: 13.39186939999999, val: 13, color: "#aaff00" },
+      { name: "15", lat: 46.10835839999999, lon: 13.3918715, val: 15, color: "#88ff00" },
+      { name: "10", lat: 46.10834810000001, lon: 13.3918729, val: 10, color: "#eeff00" },
+      { name: "2", lat: 46.10833719999999, lon: 13.39187469999999, val: 2, color: "#ff2200" },
+      { name: "12", lat: 46.10832790000002, lon: 13.39187640000001, val: 12, color: "#aaff00" },
+      { name: "2", lat: 46.10831739999999, lon: 13.3918777, val: 2, color: "#ff2200" },
+      { name: "16", lat: 46.10830969999999, lon: 13.39188030000001, val: 16, color: "#44ff00" },
+      { name: "0", lat: 46.10830080000001, lon: 13.39188229999998, val: 0, color: "#ff0000" },
+      { name: "9", lat: 46.10829139999999, lon: 13.3918845, val: 9, color: "#ffcc00" },
+      { name: "7", lat: 46.10828200000002, lon: 13.39188580000003, val: 7, color: "#ffaa00" },
+      { name: "0", lat: 46.10827280000002, lon: 13.39188759999998, val: 0, color: "#ff0000" },
+      { name: "19", lat: 46.10826459999998, lon: 13.3918888, val: 19, color: "#00ff00" },
+      { name: "12", lat: 46.1082557, lon: 13.39188999999998, val: 12, color: "#aaff00" },
+      { name: "19", lat: 46.10824450000003, lon: 13.39189160000003, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.10823370000001, lon: 13.39189330000001, val: 17, color: "#44ff00" },
+      { name: "13", lat: 46.10822269999998, lon: 13.39189499999999, val: 13, color: "#aaff00" },
+      { name: "8", lat: 46.10821090000001, lon: 13.39189669999997, val: 8, color: "#ffcc00" },
+      { name: "6", lat: 46.10819900000002, lon: 13.3918985, val: 6, color: "#ffaa00" },
+      { name: "19", lat: 46.1081866, lon: 13.3919009, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.10817539999999, lon: 13.39190250000001, val: 17, color: "#44ff00" },
+      { name: "18", lat: 46.10816389999999, lon: 13.39190350000001, val: 18, color: "#00ff00" },
+      { name: "19", lat: 46.1081528, lon: 13.39190540000001, val: 19, color: "#00ff00" },
+      { name: "6", lat: 46.10814149999998, lon: 13.39190730000001, val: 6, color: "#ffaa00" },
+      { name: "1", lat: 46.10812949999999, lon: 13.39190899999999, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.1081171, lon: 13.39191099999999, val: 18, color: "#00ff00" },
+      { name: "6", lat: 46.10810510000001, lon: 13.39191360000001, val: 6, color: "#ffaa00" },
+      { name: "15", lat: 46.1080944, lon: 13.39191560000002, val: 15, color: "#88ff00" },
+      { name: "12", lat: 46.10808639999998, lon: 13.3919178, val: 12, color: "#aaff00" },
+      { name: "8", lat: 46.10807760000001, lon: 13.39191859999998, val: 8, color: "#ffcc00" },
+      { name: "4", lat: 46.10807040000002, lon: 13.39191940000001, val: 4, color: "#ff6600" },
+      { name: "0", lat: 46.1080635, lon: 13.3919208, val: 0, color: "#ff0000" },
+      { name: "2", lat: 46.10805600000002, lon: 13.39192209999999, val: 2, color: "#ff2200" },
+      { name: "17", lat: 46.1080509, lon: 13.3919241, val: 17, color: "#44ff00" },
+      { name: "10", lat: 46.1080431, lon: 13.39192529999998, val: 10, color: "#eeff00" },
+      { name: "15", lat: 46.10803360000001, lon: 13.39192710000001, val: 15, color: "#88ff00" },
+      { name: "4", lat: 46.1080234, lon: 13.391929, val: 4, color: "#ff6600" },
+      { name: "12", lat: 46.10801279999996, lon: 13.39193059999998, val: 12, color: "#aaff00" },
+      { name: "13", lat: 46.10800430000002, lon: 13.39193259999998, val: 13, color: "#aaff00" },
+      { name: "7", lat: 46.10799420000002, lon: 13.39193419999999, val: 7, color: "#ffaa00" },
+      { name: "19", lat: 46.10798489999998, lon: 13.39193630000001, val: 19, color: "#00ff00" },
+      { name: "18", lat: 46.10797680000002, lon: 13.3919396, val: 18, color: "#00ff00" },
+      { name: "6", lat: 46.10796809999998, lon: 13.39194139999999, val: 6, color: "#ffaa00" },
+      { name: "17", lat: 46.10795930000001, lon: 13.39194420000002, val: 17, color: "#44ff00" },
+      { name: "2", lat: 46.10794920000002, lon: 13.3919463, val: 2, color: "#ff2200" },
+      { name: "1", lat: 46.10793890000001, lon: 13.39194800000002, val: 1, color: "#ff0000" },
+      { name: "17", lat: 46.10793029999997, lon: 13.39194959999999, val: 17, color: "#44ff00" },
+      { name: "19", lat: 46.1079215, lon: 13.39195050000002, val: 19, color: "#00ff00" },
+      { name: "6", lat: 46.10791190000001, lon: 13.39195129999997, val: 6, color: "#ffaa00" },
+      { name: "6", lat: 46.10790339999998, lon: 13.39195299999999, val: 6, color: "#ffaa00" },
+      { name: "4", lat: 46.107892, lon: 13.39195539999999, val: 4, color: "#ff6600" },
+      { name: "1", lat: 46.10788159999998, lon: 13.39195720000002, val: 1, color: "#ff0000" },
+      { name: "3", lat: 46.10787060000003, lon: 13.3919594, val: 3, color: "#ff2200" },
+      { name: "7", lat: 46.10786050000003, lon: 13.39196119999999, val: 7, color: "#ffaa00" },
+      { name: "16", lat: 46.10784929999998, lon: 13.39196250000002, val: 16, color: "#44ff00" },
+      { name: "10", lat: 46.10783960000002, lon: 13.39196409999999, val: 10, color: "#eeff00" },
+      { name: "4", lat: 46.10782950000002, lon: 13.39196580000001, val: 4, color: "#ff6600" },
+      { name: "3", lat: 46.10781829999998, lon: 13.39196799999999, val: 3, color: "#ff2200" },
+      { name: "0", lat: 46.1078079, lon: 13.39197020000002, val: 0, color: "#ff0000" },
+      { name: "1", lat: 46.10779740000001, lon: 13.39197300000001, val: 1, color: "#ff0000" },
+      { name: "14", lat: 46.10778440000001, lon: 13.39197459999998, val: 14, color: "#88ff00" },
+      { name: "3", lat: 46.10777349999999, lon: 13.3919768, val: 3, color: "#ff2200" },
+      { name: "7", lat: 46.10776319999998, lon: 13.39197840000002, val: 7, color: "#ffaa00" },
+      { name: "2", lat: 46.10775390000001, lon: 13.39197989999998, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.10774620000001, lon: 13.39198170000001, val: 18, color: "#00ff00" },
+      { name: "19", lat: 46.1077389, lon: 13.39198220000001, val: 19, color: "#00ff00" },
+      { name: "7", lat: 46.10773230000002, lon: 13.3919831, val: 7, color: "#ffaa00" },
+      { name: "10", lat: 46.10772400000001, lon: 13.39198460000001, val: 10, color: "#eeff00" },
+      { name: "0", lat: 46.1077142, lon: 13.39198560000001, val: 0, color: "#ff0000" },
+      { name: "19", lat: 46.10770239999998, lon: 13.39198700000001, val: 19, color: "#00ff00" },
+      { name: "7", lat: 46.10769089999999, lon: 13.39198829999999, val: 7, color: "#ffaa00" },
+      { name: "11", lat: 46.10768060000002, lon: 13.3919898, val: 11, color: "#eeff00" },
+      { name: "1", lat: 46.10767049999998, lon: 13.39199090000001, val: 1, color: "#ff0000" },
+      { name: "1", lat: 46.1076601, lon: 13.39199140000001, val: 1, color: "#ff0000" },
+      { name: "12", lat: 46.10764969999997, lon: 13.39199389999998, val: 12, color: "#aaff00" },
+      { name: "7", lat: 46.10764009999998, lon: 13.3919951, val: 7, color: "#ffaa00" },
+      { name: "15", lat: 46.1076326, lon: 13.3919966, val: 15, color: "#88ff00" },
+      { name: "2", lat: 46.10762499999997, lon: 13.3919971, val: 2, color: "#ff2200" },
+      { name: "6", lat: 46.10761889999998, lon: 13.39199810000001, val: 6, color: "#ffaa00" },
+      { name: "1", lat: 46.10761109999998, lon: 13.39199939999999, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.10760230000001, lon: 13.39200059999997, val: 18, color: "#00ff00" },
+      { name: "7", lat: 46.1075934, lon: 13.39200120000002, val: 7, color: "#ffaa00" },
+      { name: "0", lat: 46.1075833, lon: 13.3920024, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.1075731, lon: 13.39200440000001, val: 10, color: "#eeff00" },
+      { name: "13", lat: 46.10756509999997, lon: 13.39200779999997, val: 13, color: "#aaff00" },
+      { name: "19", lat: 46.10755840000002, lon: 13.39201019999997, val: 19, color: "#00ff00" },
+      { name: "19", lat: 46.1075562, lon: 13.3920106, val: 19, color: "#00ff00" },
+      { name: "5", lat: 46.1087615, lon: 13.39177139999999, val: 5, color: "#ff6600" },
+      { name: "5", lat: 46.108761, lon: 13.3917715, val: 5, color: "#ff6600" },
+      { name: "20", lat: 46.1087576, lon: 13.39177089999999, val: 20, color: "#00ff00" },
+      { name: "2", lat: 46.10875210000003, lon: 13.39177250000001, val: 2, color: "#ff2200" },
+      { name: "12", lat: 46.10874539999999, lon: 13.39177400000001, val: 12, color: "#aaff00" },
+      { name: "8", lat: 46.1087388, lon: 13.39177520000003, val: 8, color: "#ffcc00" },
+      { name: "7", lat: 46.10873329999998, lon: 13.39177719999999, val: 7, color: "#ffaa00" },
+      { name: "19", lat: 46.1087267, lon: 13.39177899999998, val: 19, color: "#00ff00" },
+      { name: "6", lat: 46.10872119999998, lon: 13.39178000000003, val: 6, color: "#ffaa00" },
+      { name: "1", lat: 46.10871589999999, lon: 13.39178090000002, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.10871050000002, lon: 13.39178340000003, val: 18, color: "#00ff00" },
+      { name: "18", lat: 46.10870249999999, lon: 13.39178410000001, val: 18, color: "#00ff00" },
+      { name: "20", lat: 46.1086968, lon: 13.39178539999999, val: 20, color: "#00ff00" },
+      { name: "17", lat: 46.10868970000001, lon: 13.39178670000002, val: 17, color: "#44ff00" },
+      { name: "6", lat: 46.10868060000002, lon: 13.39178750000001, val: 6, color: "#ffaa00" },
+      { name: "1", lat: 46.10867200000003, lon: 13.39178910000002, val: 1, color: "#ff0000" },
+      { name: "2", lat: 46.10866369999998, lon: 13.39179019999999, val: 2, color: "#ff2200" },
+      { name: "10", lat: 46.1086562, lon: 13.39179150000002, val: 10, color: "#eeff00" },
+      { name: "3", lat: 46.10864910000002, lon: 13.39179280000001, val: 3, color: "#ff2200" },
+      { name: "11", lat: 46.1086417, lon: 13.39179399999999, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10863479999999, lon: 13.3917956, val: 18, color: "#00ff00" },
+      { name: "10", lat: 46.10862650000002, lon: 13.39179680000002, val: 10, color: "#eeff00" },
+      { name: "15", lat: 46.10861770000001, lon: 13.39179810000001, val: 15, color: "#88ff00" },
+      { name: "8", lat: 46.10860909999998, lon: 13.39179970000002, val: 8, color: "#ffcc00" },
+      { name: "3", lat: 46.1086011, lon: 13.39180219999998, val: 3, color: "#ff2200" },
+      { name: "5", lat: 46.1085939, lon: 13.39180400000001, val: 5, color: "#ff6600" },
+      { name: "3", lat: 46.10858730000002, lon: 13.3918053, val: 3, color: "#ff2200" },
+      { name: "2", lat: 46.10858060000002, lon: 13.39180640000001, val: 2, color: "#ff2200" },
+      { name: "9", lat: 46.10857039999998, lon: 13.3918077, val: 9, color: "#ffcc00" },
+      { name: "7", lat: 46.10856079999999, lon: 13.3918092, val: 7, color: "#ffaa00" },
+      { name: "0", lat: 46.10855060000002, lon: 13.39181139999999, val: 0, color: "#ff0000" },
+      { name: "13", lat: 46.1085407, lon: 13.39181220000001, val: 13, color: "#aaff00" },
+      { name: "12", lat: 46.10853049999999, lon: 13.3918135, val: 12, color: "#aaff00" },
+      { name: "12", lat: 46.10852299999997, lon: 13.3918154, val: 12, color: "#aaff00" },
+      { name: "13", lat: 46.10851439999998, lon: 13.39181700000001, val: 13, color: "#aaff00" },
+      { name: "17", lat: 46.10850710000002, lon: 13.39181909999999, val: 17, color: "#44ff00" },
+      { name: "18", lat: 46.10849949999999, lon: 13.3918203, val: 18, color: "#00ff00" },
+      { name: "10", lat: 46.10849129999999, lon: 13.39182180000001, val: 10, color: "#eeff00" },
+      { name: "19", lat: 46.1084837, lon: 13.39182339999998, val: 19, color: "#00ff00" },
+      { name: "9", lat: 46.1084745, lon: 13.39182439999998, val: 9, color: "#ffcc00" },
+      { name: "10", lat: 46.10846609999998, lon: 13.39182590000003, val: 10, color: "#eeff00" },
+      { name: "11", lat: 46.10845609999999, lon: 13.39182769999998, val: 11, color: "#eeff00" },
+      { name: "0", lat: 46.10844660000001, lon: 13.39182960000001, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.10843940000001, lon: 13.39183029999999, val: 10, color: "#eeff00" },
+      { name: "8", lat: 46.10843320000001, lon: 13.39183159999998, val: 8, color: "#ffcc00" },
+      { name: "17", lat: 46.10842759999999, lon: 13.39183349999998, val: 17, color: "#44ff00" },
+      { name: "0", lat: 46.10841960000001, lon: 13.3918347, val: 0, color: "#ff0000" },
+      { name: "19", lat: 46.1084113, lon: 13.39183550000002, val: 19, color: "#00ff00" },
+      { name: "20", lat: 46.1084021, lon: 13.39183639999998, val: 20, color: "#00ff00" },
+      { name: "17", lat: 46.10839319999998, lon: 13.39183879999998, val: 17, color: "#44ff00" },
+      { name: "13", lat: 46.10838619999996, lon: 13.39184180000002, val: 13, color: "#aaff00" },
+      { name: "5", lat: 46.10837950000001, lon: 13.3918435, val: 5, color: "#ff6600" },
+      { name: "4", lat: 46.10837179999997, lon: 13.39184529999999, val: 4, color: "#ff6600" },
+      { name: "12", lat: 46.10836339999999, lon: 13.39184640000001, val: 12, color: "#aaff00" },
+      { name: "19", lat: 46.10835490000001, lon: 13.39184769999999, val: 19, color: "#00ff00" },
+      { name: "0", lat: 46.1083451, lon: 13.39184850000002, val: 0, color: "#ff0000" },
+      { name: "5", lat: 46.1083368, lon: 13.39185109999999, val: 5, color: "#ff6600" },
+      { name: "18", lat: 46.10832729999997, lon: 13.39185240000002, val: 18, color: "#00ff00" },
+      { name: "5", lat: 46.10831640000002, lon: 13.39185339999998, val: 5, color: "#ff6600" },
+      { name: "11", lat: 46.10830659999997, lon: 13.39185539999999, val: 11, color: "#eeff00" },
+      { name: "11", lat: 46.1082972, lon: 13.39185729999999, val: 11, color: "#eeff00" },
+      { name: "8", lat: 46.108289, lon: 13.39185860000002, val: 8, color: "#ffcc00" },
+      { name: "17", lat: 46.10828290000001, lon: 13.3918599, val: 17, color: "#44ff00" },
+      { name: "1", lat: 46.10827430000002, lon: 13.39186100000001, val: 1, color: "#ff0000" },
+      { name: "14", lat: 46.1082649, lon: 13.39186259999999, val: 14, color: "#88ff00" },
+      { name: "5", lat: 46.10825539999998, lon: 13.3918647, val: 5, color: "#ff6600" },
+      { name: "16", lat: 46.10824439999998, lon: 13.39186630000001, val: 16, color: "#44ff00" },
+      { name: "13", lat: 46.10823429999999, lon: 13.39186839999999, val: 13, color: "#aaff00" },
+      { name: "12", lat: 46.10822509999998, lon: 13.3918705, val: 12, color: "#aaff00" },
+      { name: "17", lat: 46.10821639999998, lon: 13.39187229999999, val: 17, color: "#44ff00" },
+      { name: "6", lat: 46.10820879999999, lon: 13.39187350000001, val: 6, color: "#ffaa00" },
+      { name: "8", lat: 46.10820189999998, lon: 13.3918763, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.10819570000003, lon: 13.39187840000001, val: 9, color: "#ffcc00" },
+      { name: "9", lat: 46.10818829999998, lon: 13.39187980000001, val: 9, color: "#ffcc00" },
+      { name: "17", lat: 46.10817960000001, lon: 13.3918816, val: 17, color: "#44ff00" },
+      { name: "5", lat: 46.10817009999999, lon: 13.39188320000001, val: 5, color: "#ff6600" },
+      { name: "17", lat: 46.1081587, lon: 13.39188410000001, val: 17, color: "#44ff00" },
+      { name: "20", lat: 46.10815050000001, lon: 13.39188709999998, val: 20, color: "#00ff00" },
+      { name: "18", lat: 46.10814189999998, lon: 13.39188850000001, val: 18, color: "#00ff00" },
+      { name: "8", lat: 46.10813379999998, lon: 13.39189099999998, val: 8, color: "#ffcc00" },
+      { name: "15", lat: 46.1081243, lon: 13.3918927, val: 15, color: "#88ff00" },
+      { name: "2", lat: 46.10811459999999, lon: 13.39189429999997, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.10810470000001, lon: 13.39189540000002, val: 18, color: "#00ff00" },
+      { name: "2", lat: 46.10809599999997, lon: 13.39189669999997, val: 2, color: "#ff2200" },
+      { name: "1", lat: 46.10808839999999, lon: 13.39189820000001, val: 1, color: "#ff0000" },
+      { name: "3", lat: 46.10808000000001, lon: 13.39189889999999, val: 3, color: "#ff2200" },
+      { name: "18", lat: 46.10807199999999, lon: 13.39189989999999, val: 18, color: "#00ff00" },
+      { name: "16", lat: 46.10806339999999, lon: 13.39190120000002, val: 16, color: "#44ff00" },
+      { name: "19", lat: 46.1080547, lon: 13.39190210000002, val: 19, color: "#00ff00" },
+      { name: "13", lat: 46.10804680000002, lon: 13.39190410000002, val: 13, color: "#aaff00" },
+      { name: "10", lat: 46.10803600000001, lon: 13.3919043, val: 10, color: "#eeff00" },
+      { name: "8", lat: 46.10802880000001, lon: 13.39190700000002, val: 8, color: "#ffcc00" },
+      { name: "5", lat: 46.10801689999998, lon: 13.39190809999999, val: 5, color: "#ff6600" },
+      { name: "17", lat: 46.10800529999998, lon: 13.39190849999999, val: 17, color: "#44ff00" },
+      { name: "8", lat: 46.1079968, lon: 13.39191030000002, val: 8, color: "#ffcc00" },
+      { name: "14", lat: 46.10798749999999, lon: 13.39191139999999, val: 14, color: "#88ff00" },
+      { name: "14", lat: 46.1079809, lon: 13.39191479999999, val: 14, color: "#88ff00" },
+      { name: "8", lat: 46.10796850000001, lon: 13.39191579999999, val: 8, color: "#ffcc00" },
+      { name: "15", lat: 46.1079591, lon: 13.39191800000001, val: 15, color: "#88ff00" },
+      { name: "10", lat: 46.10794780000002, lon: 13.3919193, val: 10, color: "#eeff00" },
+      { name: "7", lat: 46.10793660000002, lon: 13.3919208, val: 7, color: "#ffaa00" },
+      { name: "13", lat: 46.10792490000001, lon: 13.3919227, val: 13, color: "#aaff00" },
+      { name: "11", lat: 46.10791449999999, lon: 13.39192470000001, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10790389999999, lon: 13.391927, val: 18, color: "#00ff00" },
+      { name: "5", lat: 46.10789370000002, lon: 13.39193010000002, val: 5, color: "#ff6600" },
+      { name: "11", lat: 46.1078833, lon: 13.39193270000003, val: 11, color: "#eeff00" },
+      { name: "13", lat: 46.10787320000001, lon: 13.39193580000001, val: 13, color: "#aaff00" },
+      { name: "17", lat: 46.10786239999999, lon: 13.39193780000001, val: 17, color: "#44ff00" },
+      { name: "0", lat: 46.10785119999998, lon: 13.39193920000001, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.10784089999997, lon: 13.3919401, val: 10, color: "#eeff00" },
+      { name: "10", lat: 46.1078311, lon: 13.39194029999998, val: 10, color: "#eeff00" },
+      { name: "19", lat: 46.10782060000001, lon: 13.3919405, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.10781249999998, lon: 13.39194219999998, val: 17, color: "#44ff00" },
+      { name: "3", lat: 46.1078026, lon: 13.39194379999999, val: 3, color: "#ff2200" },
+      { name: "18", lat: 46.10779370000002, lon: 13.39194649999997, val: 18, color: "#00ff00" },
+      { name: "8", lat: 46.1077829, lon: 13.39194810000003, val: 8, color: "#ffcc00" },
+      { name: "20", lat: 46.10777150000003, lon: 13.39194959999999, val: 20, color: "#00ff00" },
+      { name: "17", lat: 46.10776120000001, lon: 13.39195109999999, val: 17, color: "#44ff00" },
+      { name: "12", lat: 46.10774989999999, lon: 13.3919517, val: 12, color: "#aaff00" },
+      { name: "19", lat: 46.10773850000001, lon: 13.39195249999999, val: 19, color: "#00ff00" },
+      { name: "17", lat: 46.10772909999999, lon: 13.39195399999999, val: 17, color: "#44ff00" },
+      { name: "12", lat: 46.1077205, lon: 13.39195539999999, val: 12, color: "#aaff00" },
+      { name: "15", lat: 46.10771140000001, lon: 13.39195639999999, val: 15, color: "#88ff00" },
+      { name: "11", lat: 46.1077036, lon: 13.39195800000001, val: 11, color: "#eeff00" },
+      { name: "13", lat: 46.10769429999999, lon: 13.39195929999999, val: 13, color: "#aaff00" },
+      { name: "1", lat: 46.10768339999997, lon: 13.3919608, val: 1, color: "#ff0000" },
+      { name: "17", lat: 46.10767209999999, lon: 13.39196169999999, val: 17, color: "#44ff00" },
+      { name: "14", lat: 46.10766149999999, lon: 13.39196359999999, val: 14, color: "#88ff00" },
+      { name: "12", lat: 46.10765139999999, lon: 13.39196530000001, val: 12, color: "#aaff00" },
+      { name: "20", lat: 46.1076403, lon: 13.39196689999998, val: 20, color: "#00ff00" },
+      { name: "7", lat: 46.10762949999999, lon: 13.39196820000001, val: 7, color: "#ffaa00" },
+      { name: "19", lat: 46.10761889999998, lon: 13.39196989999999, val: 19, color: "#00ff00" },
+      { name: "1", lat: 46.10760859999998, lon: 13.39197110000001, val: 1, color: "#ff0000" },
+      { name: "6", lat: 46.10759840000001, lon: 13.39197279999999, val: 6, color: "#ffaa00" },
+      { name: "12", lat: 46.1075876, lon: 13.39197350000001, val: 12, color: "#aaff00" },
+      { name: "5", lat: 46.1075766, lon: 13.39197450000001, val: 5, color: "#ff6600" },
+      { name: "17", lat: 46.10756709999998, lon: 13.39197559999998, val: 17, color: "#44ff00" },
+      { name: "11", lat: 46.1075573, lon: 13.39197699999998, val: 11, color: "#eeff00" },
+      { name: "10", lat: 46.10754829999998, lon: 13.39197759999999, val: 10, color: "#eeff00" },
+      { name: "5", lat: 46.1075398, lon: 13.39197830000001, val: 5, color: "#ff6600" },
+      { name: "2", lat: 46.10753180000002, lon: 13.39197790000001, val: 2, color: "#ff2200" },
+      { name: "3", lat: 46.10752759999998, lon: 13.39197849999998, val: 3, color: "#ff2200" },
+      { name: "5", lat: 46.10752719999999, lon: 13.39197849999998, val: 5, color: "#ff6600" },
+      { name: "9", lat: 46.10875409999999, lon: 13.39173450000002, val: 9, color: "#ffcc00" },
+      { name: "1", lat: 46.10875450000002, lon: 13.3917347, val: 1, color: "#ff0000" },
+      { name: "7", lat: 46.1087527, lon: 13.39173399999998, val: 7, color: "#ffaa00" },
+      { name: "14", lat: 46.108747, lon: 13.39173419999999, val: 14, color: "#88ff00" },
+      { name: "12", lat: 46.10874039999997, lon: 13.39173489999997, val: 12, color: "#aaff00" },
+      { name: "2", lat: 46.10873380000002, lon: 13.39173609999999, val: 2, color: "#ff2200" },
+      { name: "12", lat: 46.10872830000001, lon: 13.39173790000002, val: 12, color: "#aaff00" },
+      { name: "9", lat: 46.1087224, lon: 13.39173969999997, val: 9, color: "#ffcc00" },
+      { name: "2", lat: 46.10871580000002, lon: 13.39174080000002, val: 2, color: "#ff2200" },
+      { name: "16", lat: 46.1087098, lon: 13.39174270000002, val: 16, color: "#44ff00" },
+      { name: "6", lat: 46.10870329999998, lon: 13.3917439, val: 6, color: "#ffaa00" },
+      { name: "18", lat: 46.10869739999998, lon: 13.39174560000002, val: 18, color: "#00ff00" },
+      { name: "14", lat: 46.10869, lon: 13.39174750000002, val: 14, color: "#88ff00" },
+      { name: "18", lat: 46.10868349999998, lon: 13.39175009999999, val: 18, color: "#00ff00" },
+      { name: "1", lat: 46.10867420000001, lon: 13.39175130000001, val: 1, color: "#ff0000" },
+      { name: "8", lat: 46.1086677, lon: 13.39175370000001, val: 8, color: "#ffcc00" },
+      { name: "14", lat: 46.10865949999999, lon: 13.39175489999999, val: 14, color: "#88ff00" },
+      { name: "6", lat: 46.10865219999999, lon: 13.39175670000002, val: 6, color: "#ffaa00" },
+      { name: "5", lat: 46.1086432, lon: 13.3917574, val: 5, color: "#ff6600" },
+      { name: "18", lat: 46.10863510000001, lon: 13.39175860000001, val: 18, color: "#00ff00" },
+      { name: "4", lat: 46.10862639999998, lon: 13.39176019999999, val: 4, color: "#ff6600" },
+      { name: "11", lat: 46.10861790000003, lon: 13.39176219999999, val: 11, color: "#eeff00" },
+      { name: "2", lat: 46.10860909999998, lon: 13.39176430000001, val: 2, color: "#ff2200" },
+      { name: "14", lat: 46.10860180000002, lon: 13.39176730000002, val: 14, color: "#88ff00" },
+      { name: "13", lat: 46.10859210000002, lon: 13.39176849999999, val: 13, color: "#aaff00" },
+      { name: "3", lat: 46.1085837, lon: 13.39176989999999, val: 3, color: "#ff2200" },
+      { name: "16", lat: 46.10857489999999, lon: 13.39177040000003, val: 16, color: "#44ff00" },
+      { name: "20", lat: 46.10856760000003, lon: 13.39177230000003, val: 20, color: "#00ff00" },
+      { name: "1", lat: 46.10856160000001, lon: 13.3917739, val: 1, color: "#ff0000" },
+      { name: "7", lat: 46.10855440000001, lon: 13.39177509999998, val: 7, color: "#ffaa00" },
+      { name: "8", lat: 46.10854910000001, lon: 13.3917768, val: 8, color: "#ffcc00" },
+      { name: "13", lat: 46.10854470000001, lon: 13.39177980000001, val: 13, color: "#aaff00" },
+      { name: "1", lat: 46.10853700000001, lon: 13.39178149999999, val: 1, color: "#ff0000" },
+      { name: "6", lat: 46.10852750000002, lon: 13.39178240000003, val: 6, color: "#ffaa00" },
+      { name: "5", lat: 46.10851939999999, lon: 13.39178489999999, val: 5, color: "#ff6600" },
+      { name: "2", lat: 46.1085108, lon: 13.39178729999999, val: 2, color: "#ff2200" },
+      { name: "18", lat: 46.10850440000003, lon: 13.39178969999999, val: 18, color: "#00ff00" },
+      { name: "1", lat: 46.10849849999998, lon: 13.39179189999997, val: 1, color: "#ff0000" },
+      { name: "17", lat: 46.10849170000002, lon: 13.3917927, val: 17, color: "#44ff00" },
+      { name: "2", lat: 46.10848340000001, lon: 13.39179390000002, val: 2, color: "#ff2200" },
+      { name: "5", lat: 46.10847189999998, lon: 13.39179449999999, val: 5, color: "#ff6600" },
+      { name: "19", lat: 46.10846179999999, lon: 13.39179669999997, val: 19, color: "#00ff00" },
+      { name: "1", lat: 46.10844969999998, lon: 13.39179820000001, val: 1, color: "#ff0000" },
+      { name: "4", lat: 46.10843900000002, lon: 13.39180070000002, val: 4, color: "#ff6600" },
+      { name: "12", lat: 46.10842820000001, lon: 13.39180219999998, val: 12, color: "#aaff00" },
+      { name: "7", lat: 46.10841670000001, lon: 13.3918029, val: 7, color: "#ffaa00" },
+      { name: "8", lat: 46.10840759999998, lon: 13.39180440000001, val: 8, color: "#ffcc00" },
+      { name: "9", lat: 46.10839859999999, lon: 13.3918063, val: 9, color: "#ffcc00" },
+      { name: "2", lat: 46.10839079999999, lon: 13.39180830000001, val: 2, color: "#ff2200" },
+      { name: "11", lat: 46.10838309999999, lon: 13.3918101, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.108374, lon: 13.39181170000001, val: 18, color: "#00ff00" },
+      { name: "12", lat: 46.10836579999999, lon: 13.391813, val: 12, color: "#aaff00" },
+      { name: "9", lat: 46.1083586, lon: 13.39181410000001, val: 9, color: "#ffcc00" },
+      { name: "8", lat: 46.10834960000001, lon: 13.391815, val: 8, color: "#ffcc00" },
+      { name: "1", lat: 46.10834080000001, lon: 13.3918164, val: 1, color: "#ff0000" },
+      { name: "17", lat: 46.10833080000002, lon: 13.39181750000001, val: 17, color: "#44ff00" },
+      { name: "1", lat: 46.1083224, lon: 13.39181909999999, val: 1, color: "#ff0000" },
+      { name: "4", lat: 46.1083151, lon: 13.39181990000001, val: 4, color: "#ff6600" },
+      { name: "0", lat: 46.10830600000001, lon: 13.39182109999999, val: 0, color: "#ff0000" },
+      { name: "9", lat: 46.10829710000003, lon: 13.3918227, val: 9, color: "#ffcc00" },
+      { name: "20", lat: 46.10828589999998, lon: 13.39182450000003, val: 20, color: "#00ff00" },
+      { name: "16", lat: 46.10827539999999, lon: 13.39182570000001, val: 16, color: "#44ff00" },
+      { name: "13", lat: 46.10826590000001, lon: 13.39182739999999, val: 13, color: "#aaff00" },
+      { name: "14", lat: 46.10825740000002, lon: 13.39182910000001, val: 14, color: "#88ff00" },
+      { name: "6", lat: 46.10824980000003, lon: 13.39183059999998, val: 6, color: "#ffaa00" },
+      { name: "13", lat: 46.10824270000001, lon: 13.39183179999999, val: 13, color: "#aaff00" },
+      { name: "6", lat: 46.10823709999998, lon: 13.39183220000003, val: 6, color: "#ffaa00" },
+      { name: "10", lat: 46.10823030000002, lon: 13.3918333, val: 10, color: "#eeff00" },
+      { name: "5", lat: 46.10822039999999, lon: 13.39183480000001, val: 5, color: "#ff6600" },
+      { name: "16", lat: 46.10821010000002, lon: 13.3918362, val: 16, color: "#44ff00" },
+      { name: "2", lat: 46.10819930000001, lon: 13.39183799999999, val: 2, color: "#ff2200" },
+      { name: "4", lat: 46.10818860000001, lon: 13.39183949999999, val: 4, color: "#ff6600" },
+      { name: "4", lat: 46.10817869999998, lon: 13.39184130000002, val: 4, color: "#ff6600" },
+      { name: "0", lat: 46.10817059999999, lon: 13.391843, val: 0, color: "#ff0000" },
+      { name: "1", lat: 46.10816239999999, lon: 13.39184450000001, val: 1, color: "#ff0000" },
+      { name: "5", lat: 46.1081562, lon: 13.39184640000001, val: 5, color: "#ff6600" },
+      { name: "16", lat: 46.10814789999999, lon: 13.39184859999999, val: 16, color: "#44ff00" },
+      { name: "19", lat: 46.1081398, lon: 13.39185109999999, val: 19, color: "#00ff00" },
+      { name: "14", lat: 46.1081316, lon: 13.39185320000001, val: 14, color: "#88ff00" },
+      { name: "9", lat: 46.10812409999998, lon: 13.39185579999998, val: 9, color: "#ffcc00" },
+      { name: "20", lat: 46.10811380000001, lon: 13.39185689999999, val: 20, color: "#00ff00" },
+      { name: "9", lat: 46.10810229999998, lon: 13.3918575, val: 9, color: "#ffcc00" },
+      { name: "5", lat: 46.10809309999998, lon: 13.39185879999999, val: 5, color: "#ff6600" },
+      { name: "10", lat: 46.10808459999999, lon: 13.3918608, val: 10, color: "#eeff00" },
+      { name: "11", lat: 46.10807590000003, lon: 13.39186209999998, val: 11, color: "#eeff00" },
+      { name: "7", lat: 46.10806769999999, lon: 13.39186359999999, val: 7, color: "#ffaa00" },
+      { name: "2", lat: 46.10805930000001, lon: 13.39186409999999, val: 2, color: "#ff2200" },
+      { name: "16", lat: 46.10805369999999, lon: 13.39186409999999, val: 16, color: "#44ff00" },
+      { name: "9", lat: 46.1080475, lon: 13.39186390000001, val: 9, color: "#ffcc00" },
+      { name: "11", lat: 46.1080442, lon: 13.39186440000002, val: 11, color: "#eeff00" },
+      { name: "15", lat: 46.10803849999997, lon: 13.39186490000002, val: 15, color: "#88ff00" },
+      { name: "19", lat: 46.10802949999999, lon: 13.39186540000002, val: 19, color: "#00ff00" },
+      { name: "7", lat: 46.10802010000001, lon: 13.3918671, val: 7, color: "#ffaa00" },
+      { name: "20", lat: 46.10800919999998, lon: 13.39186870000001, val: 20, color: "#00ff00" },
+      { name: "1", lat: 46.10799750000002, lon: 13.39186960000001, val: 1, color: "#ff0000" },
+      { name: "18", lat: 46.10798779999998, lon: 13.3918715, val: 18, color: "#00ff00" },
+      { name: "3", lat: 46.10798140000001, lon: 13.3918739, val: 3, color: "#ff2200" },
+      { name: "16", lat: 46.10797470000001, lon: 13.39187550000002, val: 16, color: "#44ff00" },
+      { name: "16", lat: 46.10796719999999, lon: 13.3918778, val: 16, color: "#44ff00" },
+      { name: "17", lat: 46.10795780000001, lon: 13.39188000000003, val: 17, color: "#44ff00" },
+      { name: "18", lat: 46.10794830000003, lon: 13.39188320000001, val: 18, color: "#00ff00" },
+      { name: "9", lat: 46.10793750000001, lon: 13.3918855, val: 9, color: "#ffcc00" },
+      { name: "7", lat: 46.1079263, lon: 13.39188750000001, val: 7, color: "#ffaa00" },
+      { name: "1", lat: 46.1079132, lon: 13.3918884, val: 1, color: "#ff0000" },
+      { name: "9", lat: 46.10790170000001, lon: 13.39189069999999, val: 9, color: "#ffcc00" },
+      { name: "14", lat: 46.10788899999999, lon: 13.39189140000001, val: 14, color: "#88ff00" },
+      { name: "5", lat: 46.107876, lon: 13.39189300000002, val: 5, color: "#ff6600" },
+      { name: "0", lat: 46.10786400000001, lon: 13.39189380000001, val: 0, color: "#ff0000" },
+      { name: "10", lat: 46.10785509999999, lon: 13.39189570000001, val: 10, color: "#eeff00" },
+      { name: "11", lat: 46.10784569999997, lon: 13.39189739999999, val: 11, color: "#eeff00" },
+      { name: "18", lat: 46.10783460000001, lon: 13.39189870000002, val: 18, color: "#00ff00" },
+      { name: "0", lat: 46.1078224, lon: 13.39190079999999, val: 0, color: "#ff0000" },
+      { name: "15", lat: 46.10781120000003, lon: 13.39190360000002, val: 15, color: "#88ff00" },
+      { name: "16", lat: 46.10779980000001, lon: 13.39190600000002, val: 16, color: "#44ff00" },
+      { name: "17", lat: 46.10778880000002, lon: 13.39190830000001, val: 17, color: "#44ff00" },
+      { name: "3", lat: 46.10777789999999, lon: 13.39191070000001, val: 3, color: "#ff2200" },
+      { name: "0", lat: 46.10776909999998, lon: 13.39191370000002, val: 0, color: "#ff0000" },
+      { name: "14", lat: 46.10775880000001, lon: 13.39191550000001, val: 14, color: "#88ff00" },
+      { name: "5", lat: 46.10774839999999, lon: 13.39191790000001, val: 5, color: "#ff6600" },
+      { name: "4", lat: 46.10773710000002, lon: 13.39191990000001, val: 4, color: "#ff6600" },
+      { name: "9", lat: 46.10772669999999, lon: 13.39192149999998, val: 9, color: "#ffcc00" },
+      { name: "9", lat: 46.10771580000001, lon: 13.3919236, val: 9, color: "#ffcc00" },
+      { name: "19", lat: 46.10770629999998, lon: 13.3919251, val: 19, color: "#00ff00" },
+      { name: "4", lat: 46.10769669999999, lon: 13.39192670000001, val: 4, color: "#ff6600" },
+      { name: "20", lat: 46.10768580000001, lon: 13.39192720000002, val: 20, color: "#00ff00" },
+      { name: "8", lat: 46.10767399999999, lon: 13.3919289, val: 8, color: "#ffcc00" },
+      { name: "18", lat: 46.10766230000002, lon: 13.39193100000001, val: 18, color: "#00ff00" },
+      { name: "9", lat: 46.10765060000001, lon: 13.39193290000001, val: 9, color: "#ffcc00" },
+      { name: "19", lat: 46.10764109999999, lon: 13.39193530000001, val: 19, color: "#00ff00" },
+      { name: "8", lat: 46.10763189999999, lon: 13.3919367, val: 8, color: "#ffcc00" },
+      { name: "7", lat: 46.10762069999998, lon: 13.39193739999998, val: 7, color: "#ffaa00" },
+      { name: "16", lat: 46.10760870000002, lon: 13.39193770000001, val: 16, color: "#44ff00" },
+      { name: "14", lat: 46.10759880000001, lon: 13.39193920000001, val: 14, color: "#88ff00" },
+      { name: "9", lat: 46.10758920000001, lon: 13.39194040000003, val: 9, color: "#ffcc00" },
+      { name: "12", lat: 46.10757839999999, lon: 13.39194189999999, val: 12, color: "#aaff00" },
+      { name: "4", lat: 46.10756819999999, lon: 13.39194479999999, val: 4, color: "#ff6600" },
+      { name: "17", lat: 46.10755809999999, lon: 13.39194579999999, val: 17, color: "#44ff00" },
+      { name: "4", lat: 46.10754919999997, lon: 13.39194719999999, val: 4, color: "#ff6600" },
+      { name: "16", lat: 46.10753969999999, lon: 13.39194850000002, val: 16, color: "#44ff00" },
+      { name: "8", lat: 46.10753119999997, lon: 13.39194930000001, val: 8, color: "#ffcc00" },
+      { name: "1", lat: 46.10752550000002, lon: 13.39195099999999, val: 1, color: "#ff0000" },
+      { name: "7", lat: 46.10752089999999, lon: 13.3919516, val: 7, color: "#ffaa00" },
+      { name: "9", lat: 46.1075205, lon: 13.3919517, val: 9, color: "#ffcc00" }
+    ];
+
+    function valToHex(val) {
+      const v = Math.max(0, Math.min(20, Number(val) || 0));
+      if (v < 4) return '#dc2626';
+      if (v < 8) return '#f97316';
+      if (v < 12) return '#eab308';
+      if (v < 16) return '#22c55e';
+      return '#15803d';
+    }
+
+    function kmlColorToHex(aabbggrr) {
+      if (!aabbggrr) return null;
+      const c = aabbggrr.trim().replace(/^#/, '');
+      if (!/^[0-9a-fA-F]{8}$/.test(c)) return null;
+      return `#${c.slice(6, 8)}${c.slice(4, 6)}${c.slice(2, 4)}`.toLowerCase();
+    }
+
+    /**
+     * Fast KML parser with graceful recovery for truncated trailing Placemarks.
+     */
+    function parseKml(kmlText) {
+      const points = [];
+      const blocks = kmlText.match(/<Placemark\b[^>]*>[\s\S]*?<\/Placemark>/gi) || [];
+      const parser = new DOMParser();
+
+      for (let i = 0; i < blocks.length; i++) {
+        const block = blocks[i];
+        const coordMatch = block.match(/<coordinates[^>]*>([\s\S]*?)<\/coordinates>/i);
+        if (!coordMatch) continue;
+        const parts = coordMatch[1].trim().split(/[\s,]+/).filter(Boolean);
+        if (parts.length < 2) continue;
+
+        let a = parseFloat(parts[0]);
+        let b = parseFloat(parts[1]);
+        if (Number.isNaN(a) || Number.isNaN(b)) continue;
+
+        // Auto-detect swapped lat,lon if needed
+        let lat = b, lon = a;
+        if (a >= 35 && a <= 55 && b >= 5 && b <= 25) { lat = a; lon = b; }
+        if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) continue;
+
+        let val = NaN;
+        const valMatch = block.match(/<Data[^>]*name=["']?VAL["']?[^>]*>[\s\S]*?<value[^>]*>([^<]+)<\/value>/i);
+        if (valMatch) val = parseFloat(valMatch[1]);
+        if (Number.isNaN(val)) {
+          const doc = parser.parseFromString(block, 'application/xml');
+          const vText = doc.querySelector('Data[name="VAL"] value, SimpleData[name="VAL"]')?.textContent;
+          val = vText ? parseFloat(vText) : 10;
+        }
+        if (Number.isNaN(val)) val = 10;
+        val = Math.max(0, Math.min(20, val));
+
+        const nameMatch = block.match(/<name[^>]*>([\s\S]*?)<\/name>/i);
+        const name = nameMatch ? nameMatch[1].replace(/<!\[CDATA\[|\]\]>/g, '').trim() : `Point ${i + 1}`;
+
+        const colorMatch = block.match(/<IconStyle[^>]*>[\s\S]*?<color[^>]*>([^<]+)<\/color>/i);
+        const color = (colorMatch && kmlColorToHex(colorMatch[1])) || valToHex(val);
+
+        points.push({ name, lat, lon, val, color });
+      }
+      return points;
+    }
+
+    /**
+     * Extract KML text from a .kmz ArrayBuffer using fflate (fallback to UTF-8 if already KML).
+     */
+    function extractKmlFromArrayBuffer(buf, filename) {
+      const bytes = new Uint8Array(buf);
+      const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
+      if (!isZip || filename.toLowerCase().endsWith('.kml')) {
+        return new TextDecoder('utf-8').decode(bytes);
+      }
+      if (typeof fflate === 'undefined' || typeof fflate.unzipSync !== 'function') {
+        throw new Error('KMZ unzip unavailable');
+      }
+      const files = fflate.unzipSync(bytes);
+      const kmlKey = Object.keys(files).find(k => k.toLowerCase().endsWith('.kml'));
+      if (!kmlKey) throw new Error('No .kml inside KMZ');
+      return new TextDecoder('utf-8').decode(files[kmlKey]);
+    }
+
+    let map = null;
+    let canvasOverlay = null;
+    let heatLayer = null;
+    let points = [];
+    let showLabels = false;
+    let showHeat = false;
+    let activePopup = null;
+    let toastTimer = null;
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    /**
+     * High-DPI Leaflet Canvas Layer for instant rendering of thousands of points
+     * and zoom-gated, decluttered numeric labels.
+     */
+    const VineyardCanvasLayer = L.Layer.extend({
+      onAdd(m) {
+        this._map = m;
+        this._canvas = document.createElement('canvas');
+        this._canvas.style.position = 'absolute';
+        this._canvas.style.top = '0';
+        this._canvas.style.left = '0';
+        this._canvas.style.pointerEvents = 'none';
+        this._canvas.style.zIndex = '420';
+        m.getPanes().overlayPane.appendChild(this._canvas);
+        m.on('moveend zoomend resize viewreset', this._redraw, this);
+        this._redraw();
+      },
+      onRemove(m) {
+        m.off('moveend zoomend resize viewreset', this._redraw, this);
+        if (this._canvas && this._canvas.parentNode) {
+          this._canvas.parentNode.removeChild(this._canvas);
+        }
+      },
+      redraw() {
+        this._redraw();
+      },
+      _redraw() {
+        if (!this._map || !this._canvas) return;
+        const m = this._map;
+        const size = m.getSize();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const topLeft = m.containerPointToLayerPoint([0, 0]);
+
+        L.DomUtil.setPosition(this._canvas, topLeft);
+        this._canvas.width = Math.round(size.x * dpr);
+        this._canvas.height = Math.round(size.y * dpr);
+        this._canvas.style.width = `${size.x}px`;
+        this._canvas.style.height = `${size.y}px`;
+
+        const ctx = this._canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, size.x, size.y);
+
+        if (!points.length) return;
+
+        const zoom = m.getZoom();
+        const radius = zoom >= 20 ? 6.5 : zoom >= 19 ? 5 : zoom >= 18 ? 3.8 : 2.8;
+        const drawStroke = radius >= 3.2;
+
+        // Pass 1: Dense colored points
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i];
+          const pt = m.latLngToContainerPoint([p.lat, p.lon]);
+          if (pt.x < -16 || pt.y < -16 || pt.x > size.x + 16 || pt.y > size.y + 16) continue;
+
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          if (drawStroke) {
+            ctx.lineWidth = 1.15;
+            ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+            ctx.stroke();
+          }
+        }
+
+        // Pass 2: Zoom-gated, decluttered numeric labels (off by default)
+        if (showLabels && zoom >= 19) {
+          ctx.font = '700 10px Inter, system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const occupied = [];
+          const minDist = zoom >= 20 ? 18 : 26;
+
+          for (let i = 0; i < points.length; i++) {
+            const p = points[i];
+            const pt = m.latLngToContainerPoint([p.lat, p.lon]);
+            if (pt.x < -20 || pt.y < -20 || pt.x > size.x + 20 || pt.y > size.y + 20) continue;
+
+            const ty = pt.y - radius - 8;
+            let clash = false;
+            for (let j = 0; j < occupied.length; j++) {
+              const o = occupied[j];
+              if (Math.abs(o.x - pt.x) < minDist && Math.abs(o.y - ty) < 13) {
+                clash = true;
+                break;
+              }
+            }
+            if (clash) continue;
+            occupied.push({ x: pt.x, y: ty });
+
+            const label = String(Math.round(p.val));
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(9,14,20,0.92)';
+            ctx.strokeText(label, pt.x, ty);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(label, pt.x, ty);
+          }
+        }
+      }
+    });
+
+    function updateHeat() {
+      if (!map) return;
+      if (heatLayer) {
+        map.removeLayer(heatLayer);
+        heatLayer = null;
+      }
+      if (showHeat && typeof L.heatLayer === 'function' && points.length) {
+        const data = points.map(p => [p.lat, p.lon, Math.max(0.1, p.val / 20)]);
+        heatLayer = L.heatLayer(data, { radius: 18, blur: 14, maxZoom: 20 }).addTo(map);
+      }
+    }
+
+    function fitToPoints() {
+      if (!map || !points.length) return;
+      const bounds = L.latLngBounds(points.map(p => [p.lat, p.lon]));
+      map.fitBounds(bounds.pad(0.18), { maxZoom: 20 });
+    }
+
+    function setDataset(newPoints, sourceLabel, shouldFit = true) {
+      points = newPoints;
+      document.getElementById('pill-count').textContent = `${points.length.toLocaleString()} pts`;
+      if (canvasOverlay) canvasOverlay.redraw();
+      updateHeat();
+      if (shouldFit && points.length) fitToPoints();
+      toast(`${sourceLabel}: ${points.length.toLocaleString()} points`);
+    }
+
+    function handleMapClick(e) {
+      if (!points.length) return;
+      const clickPt = map.latLngToContainerPoint(e.latlng);
+      let best = null;
+      let bestDist = 18; // px hit radius
+
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const pt = map.latLngToContainerPoint([p.lat, p.lon]);
+        const d = Math.hypot(pt.x - clickPt.x, pt.y - clickPt.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = p;
+        }
+      }
+      if (!best) return;
+
+      const html =
+        `<div class="popup-title">${best.name}</div>` +
+        `<div class="popup-row">VAL: <strong>${best.val.toFixed(1)}</strong> / 20</div>` +
+        `<div class="popup-row">${best.lat.toFixed(6)}° N, ${best.lon.toFixed(6)}° E</div>` +
+        `<div class="popup-brand">TARSENS.com · ViTiMAP</div>`;
+
+      activePopup = L.popup({ maxWidth: 240 })
+        .setLatLng([best.lat, best.lon])
+        .setContent(html)
+        .openOn(map);
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const kmlText = extractKmlFromArrayBuffer(buf, file.name);
+        const parsed = parseKml(kmlText);
+        if (!parsed.length) {
+          toast('No valid points found in file');
+          return;
+        }
+        setDataset(parsed, file.name, true);
+      } catch (err) {
+        toast('Could not read KML/KMZ file');
+      }
+    }
+
+    function init() {
+      if (typeof L === 'undefined') {
+        setTimeout(init, 100);
+        return;
+      }
+
+      map = L.map('map', {
+        center: [46.1082, 13.3922],
+        zoom: 19,
+        maxZoom: 21,
+        zoomControl: false,
+        preferCanvas: true
+      });
+
+      // Esri World Imagery satellite tiles with OSM fallback
+      const esriSat = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 21, attribution: 'Tiles © Esri' }
+      );
+      const osmFallback = L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        { maxZoom: 19, opacity: 0.35 }
+      );
+
+      let tileErrors = 0;
+      esriSat.on('tileerror', () => {
+        tileErrors += 1;
+        if (tileErrors >= 4 && !map.hasLayer(osmFallback)) {
+          osmFallback.addTo(map);
+        }
+      });
+      esriSat.addTo(map);
+
+      canvasOverlay = new VineyardCanvasLayer().addTo(map);
+      map.on('click', handleMapClick);
+
+      // Pill bar actions
+      const fileInput = document.getElementById('file-input');
+      document.getElementById('btn-load').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', e => {
+        const f = e.target.files && e.target.files[0];
+        if (f) loadFile(f);
+        fileInput.value = '';
+      });
+
+      const btnLabels = document.getElementById('btn-labels');
+      btnLabels.addEventListener('click', () => {
+        showLabels = !showLabels;
+        btnLabels.classList.toggle('active', showLabels);
+        btnLabels.setAttribute('aria-pressed', String(showLabels));
+        canvasOverlay.redraw();
+        toast(showLabels ? 'Labels on (zoom in to see)' : 'Labels off');
+      });
+
+      const btnHeat = document.getElementById('btn-heat');
+      btnHeat.addEventListener('click', () => {
+        showHeat = !showHeat;
+        btnHeat.classList.toggle('active', showHeat);
+        btnHeat.setAttribute('aria-pressed', String(showHeat));
+        updateHeat();
+      });
+
+      document.getElementById('btn-fit').addEventListener('click', fitToPoints);
+
+      // Drag-and-drop anywhere on page
+      const dropOverlay = document.getElementById('drop-overlay');
+      let dragDepth = 0;
+      window.addEventListener('dragenter', e => {
+        e.preventDefault();
+        dragDepth += 1;
+        dropOverlay.classList.add('show');
+      });
+      window.addEventListener('dragover', e => e.preventDefault());
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dropOverlay.classList.remove('show');
+      });
+      window.addEventListener('drop', e => {
+        e.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.remove('show');
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) loadFile(f);
+      });
+
+      // Single-click auto-load: try ./sample.kml first, fallback to embedded KML points
+      fetch('./sample.kml', { cache: 'no-store' })
+        .then(r => (r.ok ? r.text() : Promise.reject()))
+        .then(txt => {
+          const parsed = parseKml(txt);
+          if (parsed.length) setDataset(parsed, 'sample.kml', true);
+          else setDataset(EMBEDDED_KML_POINTS, 'Embedded KML', true);
+        })
+        .catch(() => {
+          setDataset(EMBEDDED_KML_POINTS, 'Embedded KML', true);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
+```[cite: 7, 8]
