@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LITHOLABS // TACTIFLUX — The ASML of Space | Luminate 2027</title>
+    <meta name="description" content="LITHOLABS (a TACTIFLUX project / TARSENS R&D spinoff): Deploying miniaturized micro-lens producing lithography satellites in orbit and the Asteroid Belt for autonomous resilience.">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#090512',
+                            900: '#0f0a1c',
+                            800: '#18102d',
+                            700: '#241842',
+                        },
+                        photonic: {
+                            300: '#d8b4fe',
+                            400: '#c084fc',
+                            500: '#a855f7',
+                            600: '#9333ea',
+                            700: '#7e22ce',
+                            800: '#6b21a8',
+                            900: '#581c87',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow': 'glow 3s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        glow: {
+                            '0%': { boxShadow: '0 0 15px rgba(168, 85, 247, 0.25)' },
+                            '100%': { boxShadow: '0 0 30px rgba(192, 132, 252, 0.55)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #faf8ff;
+        }
+        .dark ::-webkit-scrollbar-track {
+            background: #090512;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c084fc;
+            border-radius: 9999px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #6b21a8;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9333ea;
+        }
+
+        /* Subtle Engineering Grid Background */
+        .bg-telemetry-grid {
+            background-size: 36px 36px;
+            background-image: 
+                linear-gradient(to right, rgba(147, 51, 234, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(147, 51, 234, 0.06) 1px, transparent 1px);
+        }
+        .dark .bg-telemetry-grid {
+            background-image: 
+                linear-gradient(to right, rgba(168, 85, 247, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(168, 85, 247, 0.08) 1px, transparent 1px);
+        }
+
+        /* Glass Card Surface */
+        .glass-card {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        /* Canvas container */
+        #wafer-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        /* Active Nav Underline */
+        .nav-link {
+            position: relative;
+        }
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 2px;
+            bottom: -4px;
+            left: 0;
+            background: linear-gradient(90deg, #9333ea, #c084fc);
+            transition: width 0.25s ease;
+        }
+        .nav-link:hover::after {
+            width: 100%;
+        }
+
+        /* Fade transitions for photo registry */
+        .photo-slot-img {
+            transition: transform 0.5s ease, opacity 0.3s ease;
+        }
+        .photo-slot:hover .photo-slot-img {
+            transform: scale(1.03);
+        }
+    </style>
+</head>
+<body class="bg-[#faf8ff] text-slate-900 dark:bg-obsidian-950 dark:text-slate-100 font-sans antialiased transition-colors duration-300 selection:bg-photonic-500 selection:text-white">
+
+    <!-- Background Grid Overlay -->
+    <div class="fixed inset-0 bg-telemetry-grid pointer-events-none z-0"></div>
+
+    <!-- ==========================================
+         STICKY TOP NAVBAR
+         ========================================== -->
+    <header class="sticky top-0 z-50 w-full border-b border-purple-200/80 dark:border-photonic-800/40 bg-white/85 dark:bg-obsidian-950/85 glass-card transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Brand Mark -->
+                <a href="#top" class="flex items-center gap-3 group shrink-0">
+                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-photonic-600 to-photonic-800 flex items-center justify-center shadow-lg shadow-photonic-500/25 group-hover:shadow-photonic-400/50 transition-all">
+                        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="9" opacity="0.5"/>
+                            <circle cx="12" cy="12" r="5" opacity="0.8"/>
+                            <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+                            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+                        </svg>
+                    </div>
+                    <div class="flex flex-col leading-none">
+                        <span class="font-bold tracking-wider text-sm sm:text-base text-slate-900 dark:text-white">
+                            LITHOLABS <span class="text-photonic-600 dark:text-photonic-400 font-mono font-normal">//</span> TACTIFLUX
+                        </span>
+                        <span class="font-mono text-[10px] tracking-widest text-purple-700 dark:text-photonic-300/80 uppercase mt-0.5" data-i18n="nav_subtitle">
+                            A TARSENS R&D Spinoff
+                        </span>
+                    </div>
+                </a>
+
+                <!-- Desktop Navigation Links -->
+                <nav class="hidden lg:flex items-center gap-6 text-xs font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <a href="#vision" class="nav-link hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors" data-i18n="nav_vision">Vision</a>
+                    <a href="#comparison" class="nav-link hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors" data-i18n="nav_comparison">EO Specs</a>
+                    <a href="#manufacturing" class="nav-link hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors" data-i18n="nav_mfg">Stack</a>
+                    <a href="#gallery" class="nav-link hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors" data-i18n="nav_afm">AFM Lab</a>
+                    <a href="#roadmap" class="nav-link hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors" data-i18n="nav_roadmap">Roadmap</a>
+                    <a href="#team" class="nav-link hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors" data-i18n="nav_team">Team</a>
+                    <a href="#contact" class="nav-link hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors" data-i18n="nav_contact">Contact</a>
+                </nav>
+
+                <!-- Controls & Portal Links -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <a href="cstezcan.html" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-purple-200 dark:border-photonic-800/70 text-purple-800 dark:text-photonic-300 hover:bg-purple-50 dark:hover:bg-obsidian-800 transition-colors" title="Founder Profile">
+                        <i data-lucide="user" class="w-3.5 h-3.5"></i>
+                        <span data-i18n="nav_founder">Founder</span>
+                    </a>
+                    <a href="index.html" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-purple-200 dark:border-photonic-800/70 text-purple-800 dark:text-photonic-300 hover:bg-purple-50 dark:hover:bg-obsidian-800 transition-colors" title="TARSENS Main Portal">
+                        <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                        <span>TARSENS</span>
+                    </a>
+
+                    <!-- Language Toggle -->
+                    <button id="lang-toggle" type="button" aria-label="Toggle Language" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border border-purple-300 dark:border-photonic-700/80 bg-purple-50 dark:bg-obsidian-800 text-purple-900 dark:text-photonic-300 hover:bg-purple-100 dark:hover:bg-obsidian-700 transition-colors">
+                        <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                        <span id="lang-label">ENG</span>
+                    </button>
+
+                    <!-- Theme Toggle -->
+                    <button id="theme-toggle" type="button" aria-label="Toggle Dark/Light Mode" class="p-2 rounded-lg border border-purple-300 dark:border-photonic-700/80 bg-purple-50 dark:bg-obsidian-800 text-purple-900 dark:text-photonic-300 hover:bg-purple-100 dark:hover:bg-obsidian-700 transition-colors">
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                        <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+                    </button>
+
+                    <!-- Mobile Menu Button -->
+                    <button id="mobile-menu-btn" type="button" class="lg:hidden p-2 rounded-lg border border-purple-200 dark:border-photonic-800 text-slate-700 dark:text-slate-300 hover:bg-purple-50 dark:hover:bg-obsidian-800 transition-colors" aria-label="Open Menu">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Dropdown Menu -->
+        <div id="mobile-menu" class="hidden lg:hidden border-t border-purple-200 dark:border-photonic-800/50 bg-white dark:bg-obsidian-950 px-4 py-4 space-y-3 font-mono text-xs uppercase tracking-wider">
+            <a href="#vision" class="block py-1.5 text-slate-700 dark:text-slate-300 hover:text-photonic-500" data-i18n="nav_vision">Vision</a>
+            <a href="#comparison" class="block py-1.5 text-slate-700 dark:text-slate-300 hover:text-photonic-500" data-i18n="nav_comparison">EO Specs</a>
+            <a href="#manufacturing" class="block py-1.5 text-slate-700 dark:text-slate-300 hover:text-photonic-500" data-i18n="nav_mfg">Stack</a>
+            <a href="#gallery" class="block py-1.5 text-slate-700 dark:text-slate-300 hover:text-photonic-500" data-i18n="nav_afm">AFM Lab</a>
+            <a href="#roadmap" class="block py-1.5 text-slate-700 dark:text-slate-300 hover:text-photonic-500" data-i18n="nav_roadmap">Roadmap</a>
+            <a href="#team" class="block py-1.5 text-slate-700 dark:text-slate-300 hover:text-photonic-500" data-i18n="nav_team">Team</a>
+            <a href="#contact" class="block py-1.5 text-slate-700 dark:text-slate-300 hover:text-photonic-500" data-i18n="nav_contact">Contact</a>
+            <div class="pt-3 border-t border-purple-100 dark:border-photonic-800/40 flex gap-3">
+                <a href="cstezcan.html" class="flex-1 text-center py-2 rounded-lg bg-purple-50 dark:bg-obsidian-800 text-purple-900 dark:text-photonic-300 border border-purple-200 dark:border-photonic-700/60" data-i18n="nav_founder">Founder Profile</a>
+                <a href="index.html" class="flex-1 text-center py-2 rounded-lg bg-purple-50 dark:bg-obsidian-800 text-purple-900 dark:text-photonic-300 border border-purple-200 dark:border-photonic-700/60">TARSENS Portal</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==========================================
+         MAIN CONTENT
+         ========================================== -->
+    <main id="top" class="relative z-10">
+
+        <!-- HERO SECTION -->
+        <section class="relative pt-10 pb-16 sm:pt-14 sm:pb-24 overflow-hidden">
+            <!-- Ambient Purple Glow -->
+            <div class="absolute top-12 left-1/4 w-96 h-96 bg-photonic-600/15 dark:bg-photonic-600/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute bottom-0 right-1/4 w-80 h-80 bg-purple-400/15 dark:bg-photonic-400/15 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                    
+                    <!-- Left Copy Panel -->
+                    <div class="lg:col-span-6 space-y-6">
+                        <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-purple-300 dark:border-photonic-500/40 bg-purple-100/80 dark:bg-photonic-900/30 text-purple-900 dark:text-photonic-300 font-mono text-xs tracking-wide shadow-sm">
+                            <span class="w-2 h-2 rounded-full bg-photonic-600 dark:bg-photonic-400 animate-pulse"></span>
+                            <span data-i18n="hero_badge">LUMINATE STARTUP ACCELERATOR // 2027 COHORT</span>
+                        </div>
+
+                        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] text-slate-900 dark:text-white">
+                            LITHOLABS <br>
+                            <span class="text-transparent bg-clip-text bg-gradient-to-r from-photonic-700 via-photonic-500 to-purple-400 dark:from-photonic-300 dark:via-photonic-400 dark:to-purple-600" data-i18n="hero_headline_accent">
+                                The ASML of Space
+                            </span>
+                        </h1>
+
+                        <p class="text-lg sm:text-xl font-medium text-purple-900 dark:text-photonic-200/90 leading-snug" data-i18n="hero_tagline">
+                            Data-Driven Flat Optics for Autonomous Resilience.
+                        </p>
+
+                        <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl" data-i18n="hero_desc">
+                            Deploying miniaturized micro-lens producing lithography satellites in orbit and the Asteroid Belt to multiply "von Neumann probe" type self-replicating asteroid miners. Instead of shipping fragile glass optics across deep space, probes print and upgrade their own visual hardware <em>in situ</em>.
+                        </p>
+
+                        <!-- Action CTAs -->
+                        <div class="flex flex-wrap items-center gap-3 pt-2">
+                            <a href="#contact" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-photonic-700 to-photonic-500 hover:from-photonic-600 hover:to-photonic-400 text-white font-semibold text-sm shadow-lg shadow-photonic-600/30 transition-all">
+                                <i data-lucide="rocket" class="w-4 h-4"></i>
+                                <span data-i18n="cta_apply">Apply / Partner</span>
+                            </a>
+                            <a href="#comparison" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-purple-300 dark:border-photonic-700/80 bg-white dark:bg-obsidian-900 hover:bg-purple-50 dark:hover:bg-obsidian-800 text-purple-900 dark:text-photonic-200 font-semibold text-sm transition-all">
+                                <i data-lucide="cpu" class="w-4 h-4"></i>
+                                <span data-i18n="cta_diligence">Technical Due Diligence</span>
+                            </a>
+                            <a href="cstezcan.html" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-transparent hover:border-purple-300 dark:hover:border-photonic-800 text-slate-700 dark:text-slate-300 hover:text-photonic-700 dark:hover:text-photonic-300 font-mono text-xs uppercase tracking-wider transition-all">
+                                <i data-lucide="user-check" class="w-4 h-4"></i>
+                                <span data-i18n="cta_founder">Founder Profile</span>
+                            </a>
+                        </div>
+
+                        <!-- Quick Metadata Strip -->
+                        <div class="pt-4 border-t border-purple-200/70 dark:border-photonic-800/50 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            <span class="flex items-center gap-1.5"><i data-lucide="layers" class="w-3.5 h-3.5 text-photonic-500"></i> 320µm FZP Array</span>
+                            <span class="flex items-center gap-1.5"><i data-lucide="scan-line" class="w-3.5 h-3.5 text-photonic-500"></i> 1024-Lens Wafer</span>
+                            <span class="flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-photonic-500"></i> TRL-4 Validated</span>
+                        </div>
+                    </div>
+
+                    <!-- Right Interactive UV Lithography Canvas -->
+                    <div class="lg:col-span-6">
+                        <div class="relative rounded-2xl border border-purple-300/80 dark:border-photonic-600/40 bg-obsidian-950 shadow-2xl shadow-purple-900/20 dark:shadow-photonic-900/40 overflow-hidden animate-glow">
+                            <!-- Top Telemetry Header -->
+                            <div class="flex items-center justify-between px-4 py-2.5 border-b border-photonic-800/60 bg-obsidian-900/90 font-mono text-[11px] text-photonic-300">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-photonic-400 animate-ping"></span>
+                                    <span data-i18n="canvas_header">LIVE UV EXPOSURE SIMULATOR</span>
+                                </div>
+                                <span class="text-slate-400 hidden sm:inline">365nm i-line // 1024-ARRAY</span>
+                            </div>
+
+                            <!-- Canvas Wrapper -->
+                            <div id="canvas-container" class="relative w-full h-[340px] sm:h-[420px] bg-[#07030e]">
+                                <canvas id="wafer-canvas"></canvas>
+                                
+                                <!-- Live Telemetry Overlay -->
+                                <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-obsidian-950/85 border border-photonic-500/30 glass-card font-mono text-[10px] sm:text-xs text-photonic-200 pointer-events-none">
+                                    <span class="font-semibold text-white tracking-wide">
+                                        SSIM: <span class="text-photonic-400">0.996</span> | PSNR: <span class="text-photonic-400">42.85 dB</span> | 320µm FZP
+                                    </span>
+                                    <span id="beam-coords" class="text-purple-300/80">X: 0.00 µm | Y: 0.00 µm</span>
+                                </div>
+
+                                <!-- Interaction Hint -->
+                                <div class="absolute top-3 right-3 px-2.5 py-1 rounded-md bg-obsidian-900/75 border border-photonic-700/50 font-mono text-[10px] text-purple-200/80 pointer-events-none" data-i18n="canvas_hint">
+                                    Move cursor / touch to steer UV beam
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- TELEMETRY METRICS BAR (5 CARDS) -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <!-- Metric 1 -->
+                <div class="p-5 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white/90 dark:bg-obsidian-900/80 glass-card shadow-sm hover:border-photonic-400 transition-all">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-1" data-i18n="m1_label">Optical Fidelity</div>
+                    <div class="text-2xl font-black font-mono text-slate-900 dark:text-white">0.996 SSIM</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-snug" data-i18n="m1_sub">Max 0.9998 static, Min 0.311 transition; 42.85 dB PSNR</div>
+                </div>
+                <!-- Metric 2 -->
+                <div class="p-5 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white/90 dark:bg-obsidian-900/80 glass-card shadow-sm hover:border-photonic-400 transition-all">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-1" data-i18n="m2_label">SWaP Reduction</div>
+                    <div class="text-2xl font-black font-mono text-slate-900 dark:text-white">90% / 70%</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-snug" data-i18n="m2_sub">Optics Volume / Payload Mass Reduction</div>
+                </div>
+                <!-- Metric 3 -->
+                <div class="p-5 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white/90 dark:bg-obsidian-900/80 glass-card shadow-sm hover:border-photonic-400 transition-all">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-1" data-i18n="m3_label">Launch Economics</div>
+                    <div class="text-2xl font-black font-mono text-slate-900 dark:text-white">85%–95%</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-snug" data-i18n="m3_sub">Launch Cost Reduction via Rideshare</div>
+                </div>
+                <!-- Metric 4 -->
+                <div class="p-5 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white/90 dark:bg-obsidian-900/80 glass-card shadow-sm hover:border-photonic-400 transition-all">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-1" data-i18n="m4_label">Manufacturing BOM</div>
+                    <div class="text-2xl font-black font-mono text-slate-900 dark:text-white">80%</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-snug" data-i18n="m4_sub">Component BOM Cost Reduction vs. Glass</div>
+                </div>
+                <!-- Metric 5 -->
+                <div class="p-5 rounded-2xl border border-photonic-400 dark:border-photonic-500/70 bg-gradient-to-br from-purple-50 to-white dark:from-photonic-900/40 dark:to-obsidian-900 glass-card shadow-sm">
+                    <div class="font-mono text-[10px] uppercase tracking-widest text-photonic-700 dark:text-photonic-300 mb-1" data-i18n="m5_label">Seed Financing</div>
+                    <div class="text-2xl font-black font-mono text-photonic-700 dark:text-photonic-300">€1M</div>
+                    <div class="text-[11px] text-slate-600 dark:text-slate-300 mt-1.5 leading-snug" data-i18n="m5_sub">Pre-Seed Target / 9-Month Roadmap</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PROBLEM VS SOLUTION (EXECUTIVE BRIEFING) -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="max-w-3xl mb-10">
+                <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="brief_kicker">01 // Executive Briefing</div>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white" data-i18n="brief_title">Why Legacy Glass Fails in Deep Space</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Problem -->
+                <div class="p-7 rounded-2xl border border-red-200 dark:border-red-900/40 bg-white dark:bg-obsidian-900/70 shadow-sm">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 font-mono text-[11px] uppercase mb-4">
+                        <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                        <span data-i18n="prob_badge">The Problem // Legacy Optics</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3" data-i18n="prob_title">Fragile, Heavy & Impossible to Upgrade</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4" data-i18n="prob_desc">
+                        The Hubble Space Telescope spherical aberration error required a $50M ($112M inflation-adjusted) emergency servicing mission. Traditional ground-and-polished glass optics are bulky, brittle under launch vibration, thermally unstable, and permanently fixed in focal length once launched into orbit.
+                    </p>
+                    <ul class="space-y-2 text-xs font-mono text-slate-600 dark:text-slate-400">
+                        <li class="flex items-start gap-2"><span class="text-red-500 mt-0.5">✕</span> <span data-i18n="prob_li1">$100M+ launch costs driven by massive glass payloads</span></li>
+                        <li class="flex items-start gap-2"><span class="text-red-500 mt-0.5">✕</span> <span data-i18n="prob_li2">Zero in-orbit repairability after micrometeorite/radiation damage</span></li>
+                        <li class="flex items-start gap-2"><span class="text-red-500 mt-0.5">✕</span> <span data-i18n="prob_li3">Supply-chain bottleneck for deep-space autonomous swarms</span></li>
+                    </ul>
+                </div>
+
+                <!-- Solution -->
+                <div class="p-7 rounded-2xl border border-photonic-300 dark:border-photonic-600/50 bg-purple-50/60 dark:bg-obsidian-900 shadow-md shadow-purple-900/5">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-photonic-100 dark:bg-photonic-900/50 text-photonic-800 dark:text-photonic-300 font-mono text-[11px] uppercase mb-4">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span data-i18n="sol_badge">The Solution // LITHOLABS</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3" data-i18n="sol_title">In-Situ Print-On-Demand Metalenses & Flat Optics</h3>
+                    <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed mb-4" data-i18n="sol_desc">
+                        LITHOLABS miniaturizes UV mask-based lithography into a CubeSat-compatible payload. By encoding optical designs as software datasets, spacecraft dynamically fabricate Fresnel zone plates and flat metalenses directly on demand—turning optical hardware into an over-the-air updatable asset.
+                    </p>
+                    <ul class="space-y-2 text-xs font-mono text-purple-900 dark:text-photonic-200">
+                        <li class="flex items-start gap-2"><span class="text-photonic-500 mt-0.5">✓</span> <span data-i18n="sol_li1">90% volume & 70% mass reduction vs. refractive glass stacks</span></li>
+                        <li class="flex items-start gap-2"><span class="text-photonic-500 mt-0.5">✓</span> <span data-i18n="sol_li2">1024-lens parallel wafer fabrication with 0.996 SSIM fidelity</span></li>
+                        <li class="flex items-start gap-2"><span class="text-photonic-500 mt-0.5">✓</span> <span data-i18n="sol_li3">Instant focal & spectral re-tooling via digital mask updates</span></li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ASTEROID BELT & VON NEUMANN PROBE VISION -->
+        <section id="vision" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+            <div class="relative rounded-3xl overflow-hidden border border-photonic-400/50 dark:border-photonic-600/50 bg-gradient-to-br from-obsidian-900 via-[#1a0d33] to-obsidian-950 p-8 sm:p-12 text-white shadow-2xl">
+                <!-- Decorative rings -->
+                <div class="absolute -right-24 -top-24 w-96 h-96 rounded-full border border-photonic-500/20 pointer-events-none"></div>
+                <div class="absolute -right-12 -top-12 w-72 h-72 rounded-full border border-photonic-400/20 pointer-events-none"></div>
+
+                <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <div class="lg:col-span-8 space-y-5">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-photonic-500/20 border border-photonic-400/40 font-mono text-[11px] uppercase tracking-widest text-photonic-300">
+                            <i data-lucide="orbit" class="w-3.5 h-3.5"></i>
+                            <span data-i18n="vn_badge">Deep Space Autonomy // Luminate 2027 Vision</span>
+                        </div>
+                        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight" data-i18n="vn_title">
+                            Asteroid Belt & von Neumann Probe Self-Replication
+                        </h2>
+                        <p class="text-slate-300 text-sm sm:text-base leading-relaxed" data-i18n="vn_desc">
+                            True interplanetary scale requires breaking Earth's supply chain tether. By pairing <strong>LITHOLABS optical lithography</strong> with semiconductor chip lithography, we establish the first truly <strong>Autonomous Resilience System</strong>—enabling self-replicating "von Neumann probe" asteroid miners in the Asteroid and Kuiper Belts to fabricate both their computational hardware and their visual hardware on demand.
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 font-mono text-xs">
+                            <div class="p-3.5 rounded-xl bg-white/5 border border-photonic-500/25">
+                                <div class="text-photonic-300 font-bold mb-1" data-i18n="vn_c1_t">1. Mine & Refine</div>
+                                <div class="text-slate-400" data-i18n="vn_c1_d">In-situ silicates & metals harvested from NEOs & Asteroid Belt.</div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-white/5 border border-photonic-500/25">
+                                <div class="text-photonic-300 font-bold mb-1" data-i18n="vn_c2_t">2. Print Optics</div>
+                                <div class="text-slate-400" data-i18n="vn_c2_d">LITHOLABS prints UV-cured flat lenses & imaging arrays locally.</div>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-white/5 border border-photonic-500/25">
+                                <div class="text-photonic-300 font-bold mb-1" data-i18n="vn_c3_t">3. Multiply Fleet</div>
+                                <div class="text-slate-400" data-i18n="vn_c3_d">Exponential probe deployment without Earth launch bottlenecks.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-4 flex justify-center">
+                        <div class="w-56 h-56 sm:w-64 sm:h-64 rounded-full border border-photonic-400/40 bg-photonic-900/20 flex items-center justify-center relative">
+                            <div class="w-40 h-40 sm:w-48 sm:h-48 rounded-full border border-dashed border-photonic-300/40 animate-[spin_28s_linear_infinite] flex items-center justify-center">
+                                <div class="w-3 h-3 rounded-full bg-photonic-400 absolute -top-1.5 shadow-[0_0_12px_#c084fc]"></div>
+                            </div>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center text-center p-4">
+                                <i data-lucide="infinity" class="w-10 h-10 text-photonic-400 mb-2"></i>
+                                <span class="font-mono text-xs font-bold tracking-widest text-white">AUTONOMOUS</span>
+                                <span class="font-mono text-[10px] text-photonic-300">RESILIENCE LOOP</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- EO SATELLITE COMPARISON TABLE -->
+        <section id="comparison" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="max-w-3xl mb-8">
+                <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="cmp_kicker">02 // Technical Due Diligence</div>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white" data-i18n="cmp_title">EO Satellite Comparison Matrix</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mt-2" data-i18n="cmp_sub">Benchmarking legacy space agencies against Tactiflux / LITHOLABS flat-optics architectures.</p>
+            </div>
+
+            <div class="overflow-x-auto rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 shadow-sm">
+                <table class="w-full text-left border-collapse min-w-[680px]">
+                    <thead>
+                        <tr class="border-b border-purple-200 dark:border-photonic-800/70 bg-purple-50/80 dark:bg-obsidian-800/80 font-mono text-xs uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                            <th class="p-4" data-i18n="tbl_metric">Parameter</th>
+                            <th class="p-4">Landsat 9 <span class="block text-[10px] text-slate-500 dark:text-slate-400 font-normal">NASA / USGS</span></th>
+                            <th class="p-4">Sentinel 4 <span class="block text-[10px] text-slate-500 dark:text-slate-400 font-normal">ESA</span></th>
+                            <th class="p-4 text-photonic-700 dark:text-photonic-300 bg-purple-100/60 dark:bg-photonic-900/25">Tactiflux EO Sat <span class="block text-[10px] font-normal">Flat Optics</span></th>
+                            <th class="p-4 text-photonic-800 dark:text-photonic-200 bg-purple-200/50 dark:bg-photonic-800/30">Tactiflux EO + Upgrade <span class="block text-[10px] font-normal">In-Orbit Litho</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-purple-100 dark:divide-photonic-800/40 text-sm font-mono">
+                        <tr class="hover:bg-purple-50/50 dark:hover:bg-obsidian-800/40 transition-colors">
+                            <td class="p-4 font-sans font-semibold text-slate-800 dark:text-slate-200" data-i18n="tbl_mass">Total Launch Mass</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-400">2,711 kg</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-400">3,600 kg</td>
+                            <td class="p-4 font-bold text-photonic-700 dark:text-photonic-300 bg-purple-100/30 dark:bg-photonic-900/15">250 kg</td>
+                            <td class="p-4 font-bold text-photonic-700 dark:text-photonic-300 bg-purple-200/25 dark:bg-photonic-800/20">350 kg</td>
+                        </tr>
+                        <tr class="hover:bg-purple-50/50 dark:hover:bg-obsidian-800/40 transition-colors">
+                            <td class="p-4 font-sans font-semibold text-slate-800 dark:text-slate-200" data-i18n="tbl_power">Power Budget</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-400">4,300 W</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-400">2,000 W</td>
+                            <td class="p-4 font-bold text-photonic-700 dark:text-photonic-300 bg-purple-100/30 dark:bg-photonic-900/15">500 W</td>
+                            <td class="p-4 font-bold text-photonic-700 dark:text-photonic-300 bg-purple-200/25 dark:bg-photonic-800/20">750 W</td>
+                        </tr>
+                        <tr class="hover:bg-purple-50/50 dark:hover:bg-obsidian-800/40 transition-colors">
+                            <td class="p-4 font-sans font-semibold text-slate-800 dark:text-slate-200" data-i18n="tbl_life">Design Life</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-400">4–5 yrs</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-400">8.5 yrs</td>
+                            <td class="p-4 font-bold text-photonic-700 dark:text-photonic-300 bg-purple-100/30 dark:bg-photonic-900/15">8 yrs</td>
+                            <td class="p-4 font-bold text-emerald-600 dark:text-emerald-400 bg-purple-200/25 dark:bg-photonic-800/20">20 yrs</td>
+                        </tr>
+                        <tr class="hover:bg-purple-50/50 dark:hover:bg-obsidian-800/40 transition-colors">
+                            <td class="p-4 font-sans font-semibold text-slate-800 dark:text-slate-200" data-i18n="tbl_cost">Launch Cost (Est.)</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-400">$100M</td>
+                            <td class="p-4 text-slate-600 dark:text-slate-400">$60M–$90M</td>
+                            <td class="p-4 font-bold text-photonic-700 dark:text-photonic-300 bg-purple-100/30 dark:bg-photonic-900/15">$325K–$1.1M</td>
+                            <td class="p-4 font-bold text-emerald-600 dark:text-emerald-400 bg-purple-200/25 dark:bg-photonic-800/20">$500K–$1.6M</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- IN-HOUSE FULL-STACK MANUFACTURING BASE -->
+        <section id="manufacturing" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="max-w-3xl mb-10">
+                <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="mfg_kicker">03 // Core Know-How 1–3</div>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white" data-i18n="mfg_title">In-House Full-Stack Manufacturing Base</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mt-2" data-i18n="mfg_sub">Custom hardware engineered in-house using COTS & 3D-printed scalability for zero-gravity adaptation.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="p-6 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 hover:border-photonic-400 transition-all">
+                    <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-photonic-900/40 text-photonic-700 dark:text-photonic-300 flex items-center justify-center mb-4">
+                        <i data-lucide="crosshair" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-base text-slate-900 dark:text-white mb-2" data-i18n="mfg1_t">Custom Wafer Stage</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="mfg1_d">Micron-level X-Y-Z & angular alignment stage designed for repeatable mask-to-substrate registration in compact enclosures.</p>
+                </div>
+
+                <div class="p-6 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 hover:border-photonic-400 transition-all">
+                    <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-photonic-900/40 text-photonic-700 dark:text-photonic-300 flex items-center justify-center mb-4">
+                        <i data-lucide="sun" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-base text-slate-900 dark:text-white mb-2" data-i18n="mfg2_t">Masked Lithography Setup</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="mfg2_d">Collimated UV exposure engine with 3D-printed & COTS scalability—engineered for rapid CubeSat form-factor miniaturization.</p>
+                </div>
+
+                <div class="p-6 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 hover:border-photonic-400 transition-all">
+                    <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-photonic-900/40 text-photonic-700 dark:text-photonic-300 flex items-center justify-center mb-4">
+                        <i data-lucide="disc" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-base text-slate-900 dark:text-white mb-2" data-i18n="mfg3_t">Custom Spin & Dip Coaters</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="mfg3_d">Closed-loop RPM controllers depositing uniform photopolymer & photoresist films across wafers with sub-micron thickness variance.</p>
+                </div>
+
+                <div class="p-6 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 hover:border-photonic-400 transition-all">
+                    <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-photonic-900/40 text-photonic-700 dark:text-photonic-300 flex items-center justify-center mb-4">
+                        <i data-lucide="thermometer" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-base text-slate-900 dark:text-white mb-2" data-i18n="mfg4_t">Custom Heat Bed</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="mfg4_d">PID-regulated thermal curing platform ensuring precise soft-bake and post-exposure bake profiles for optical polymer stability.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- VALIDATION & AFM / WAFER GALLERY (PHOTO_REGISTRY) -->
+        <section id="gallery" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+                <div>
+                    <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="gal_kicker">04 // Empirical Proof</div>
+                    <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white" data-i18n="gal_title">Validation & AFM / Wafer Gallery</h2>
+                </div>
+                <span class="font-mono text-[11px] px-3 py-1.5 rounded-lg border border-purple-200 dark:border-photonic-800 bg-purple-50 dark:bg-obsidian-900 text-purple-800 dark:text-photonic-300">
+                    PHOTO_REGISTRY // READY
+                </span>
+            </div>
+
+            <!-- Grid populated dynamically by JS PHOTO_REGISTRY for effortless batch swapping -->
+            <div id="photo-registry-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- ROADMAP & STRATEGIC MILESTONES (PHASE I–III) -->
+        <section id="roadmap" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="max-w-3xl mb-10">
+                <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="rm_kicker">05 // Strategic Execution</div>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white" data-i18n="rm_title">Roadmap & Milestones</h2>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Phase I -->
+                <div class="relative p-7 rounded-2xl border border-photonic-400 dark:border-photonic-500/70 bg-white dark:bg-obsidian-900 shadow-md">
+                    <div class="font-mono text-xs font-bold text-photonic-600 dark:text-photonic-400 mb-2">PHASE I // ACTIVE</div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3" data-i18n="p1_title">Core Validation</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4" data-i18n="p1_desc">
+                        PVD-coated flat optics engineered for high-speed UAV/UGV collision avoidance. Establishing repeatable optical benchmarks (0.996 SSIM) on Earth.
+                    </p>
+                    <div class="font-mono text-[11px] px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 text-purple-800 dark:text-photonic-300 inline-block">
+                        Pre-Seed // €1M Target
+                    </div>
+                </div>
+
+                <!-- Phase II -->
+                <div class="relative p-7 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 shadow-sm">
+                    <div class="font-mono text-xs font-bold text-purple-500 dark:text-photonic-400/80 mb-2">PHASE II // NEXT</div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3" data-i18n="p2_title">Productization</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4" data-i18n="p2_desc">
+                        Miniature LITHOLABS setup integrated into Defense UGV platforms and a 27U CubeSat scheduled for SpaceX rideshare LEO demonstration.
+                    </p>
+                    <div class="font-mono text-[11px] px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 text-purple-800 dark:text-photonic-300 inline-block">
+                        Series A Target
+                    </div>
+                </div>
+
+                <!-- Phase III -->
+                <div class="relative p-7 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 shadow-sm">
+                    <div class="font-mono text-xs font-bold text-purple-500 dark:text-photonic-400/80 mb-2">PHASE III // SCALE</div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-3" data-i18n="p3_title">Market Entry & Deep Space</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4" data-i18n="p3_desc">
+                        Commercial EO/GEO constellations, Deep Space missions (Moon, Mars, Ganymede), and Asteroid Belt von Neumann probe integration.
+                    </p>
+                    <div class="font-mono text-[11px] px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 text-purple-800 dark:text-photonic-300 inline-block">
+                        Series C Target
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COMPETITORS, ECOSYSTEM & GLOBAL RECOGNITION -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div class="lg:col-span-6 p-7 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80">
+                    <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="eco_kicker">Ecosystem & Landscape</div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-4" data-i18n="eco_title">Global Photonics Peers & Benchmarks</h3>
+                    <div class="flex flex-wrap gap-2 font-mono text-xs">
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">Metalenz / ST / UMC</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">Moxtek</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">NILT</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">SNOChip (Princeton)</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">Harvard Capasso Lab</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">PlanOpSim</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">Corning</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">Safran Reosc</span>
+                        <span class="px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-obsidian-800 border border-purple-200 dark:border-photonic-800/70">TNO</span>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-6 p-7 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80">
+                    <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="rec_kicker">Institutional Pedigree</div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-4" data-i18n="rec_title">TARSENS Foundation (Est. 2017)</h3>
+                    <ul class="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+                        <li class="flex items-center gap-2.5"><i data-lucide="award" class="w-4 h-4 text-photonic-500 shrink-0"></i> TÜBİTAK 1512 Techno-Entrepreneurship Recipient</li>
+                        <li class="flex items-center gap-2.5"><i data-lucide="award" class="w-4 h-4 text-photonic-500 shrink-0"></i> ESA & Airbus ActInSpace Competition Recognition</li>
+                        <li class="flex items-center gap-2.5"><i data-lucide="award" class="w-4 h-4 text-photonic-500 shrink-0"></i> 3x NVIDIA GPU Hardware Grant Recipient</li>
+                        <li class="flex items-center gap-2.5"><i data-lucide="award" class="w-4 h-4 text-photonic-500 shrink-0"></i> SSB / Ministry of Defense OTAĞ Report #20</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- THE TEAM ("MAD TEAM") -->
+        <section id="team" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="max-w-3xl mb-10">
+                <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="team_kicker">06 // The "Mad Team"</div>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white" data-i18n="team_title">Builders & Academic Advisors</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Member 1 -->
+                <div class="p-6 rounded-2xl border border-photonic-300 dark:border-photonic-600/50 bg-white dark:bg-obsidian-900 shadow-sm flex flex-col">
+                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-photonic-600 to-photonic-800 text-white font-mono font-bold text-lg flex items-center justify-center mb-4">CT</div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Celil Serhan TEZCAN</h3>
+                    <div class="font-mono text-xs text-photonic-600 dark:text-photonic-400 mb-3" data-i18n="tm1_role">Founder & Mad Inventor</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed flex-1" data-i18n="tm1_bio">
+                        4th-generation farmer turned deep-tech founder. 3x NVIDIA GPU Grant Recipient. 10+ yrs Edge AI/Jetson, 15+ yrs image processing, 20+ yrs embedded electronics.
+                    </p>
+                    <a href="cstezcan.html" class="mt-4 inline-flex items-center gap-1.5 font-mono text-xs text-photonic-600 dark:text-photonic-400 hover:underline">
+                        <span data-i18n="tm1_link">View Full Dossier</span> <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                </div>
+
+                <!-- Member 2 -->
+                <div class="p-6 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 shadow-sm">
+                    <div class="w-12 h-12 rounded-xl bg-purple-100 dark:bg-photonic-900/50 text-photonic-700 dark:text-photonic-300 font-mono font-bold text-lg flex items-center justify-center mb-4">CA</div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Assoc. Prof. Dr. Cengiz AKAY</h3>
+                    <div class="font-mono text-xs text-photonic-600 dark:text-photonic-400 mb-3" data-i18n="tm2_role">UV Systems Advisor</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="tm2_bio">
+                        Atomic & Molecular Physics, Uludağ University. Advises on UV exposure physics, collimation optics, and photopolymer light-matter interaction.
+                    </p>
+                </div>
+
+                <!-- Member 3 -->
+                <div class="p-6 rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80 shadow-sm">
+                    <div class="w-12 h-12 rounded-xl bg-purple-100 dark:bg-photonic-900/50 text-photonic-700 dark:text-photonic-300 font-mono font-bold text-lg flex items-center justify-center mb-4">ZG</div>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white">Assist. Prof. Dr. Zafer GÜLTEKİN</h3>
+                    <div class="font-mono text-xs text-photonic-600 dark:text-photonic-400 mb-3" data-i18n="tm3_role">System Designer</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="tm3_bio">
+                        Solid State Physics, Uludağ University. Lead system designer for Spincoater v1.0 & Wafer Stage v1.0 hardware prototypes.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PATENTS & IP VAULT -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="max-w-3xl mb-8">
+                <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="ip_kicker">07 // Intellectual Property</div>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white" data-i18n="ip_title">Patents & IP Vault</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <div class="p-5 rounded-xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80">
+                    <div class="text-photonic-600 dark:text-photonic-400 font-bold mb-1">TR2022/014624</div>
+                    <div class="text-[10px] text-slate-500 mb-2">US20250103056A1</div>
+                    <div class="font-sans text-xs text-slate-700 dark:text-slate-300 font-medium" data-i18n="ip1">TRIO Triple-Camera 1,000 kph Obstacle Avoidance</div>
+                </div>
+                <div class="p-5 rounded-xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80">
+                    <div class="text-photonic-600 dark:text-photonic-400 font-bold mb-1">TR2023/011617</div>
+                    <div class="text-[10px] text-slate-500 mb-2">FLAT OPTICS</div>
+                    <div class="font-sans text-xs text-slate-700 dark:text-slate-300 font-medium" data-i18n="ip2">Metalens Prismatic Anti-Glare</div>
+                </div>
+                <div class="p-5 rounded-xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80">
+                    <div class="text-photonic-600 dark:text-photonic-400 font-bold mb-1">TR2016/17566</div>
+                    <div class="text-[10px] text-slate-500 mb-2">MULTISPECTRAL AI</div>
+                    <div class="font-sans text-xs text-slate-700 dark:text-slate-300 font-medium" data-i18n="ip3">Realtime NDVI Multispectral Edge AI Camera</div>
+                </div>
+                <div class="p-5 rounded-xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900/80">
+                    <div class="text-photonic-600 dark:text-photonic-400 font-bold mb-1">TR2023/015217</div>
+                    <div class="text-[10px] text-slate-500 mb-2">MACHINE VISION</div>
+                    <div class="font-sans text-xs text-slate-700 dark:text-slate-300 font-medium" data-i18n="ip4">Optical Produce Sorting</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DIRECT CONTACT & LUMINATE 2027 INQUIRY FORM -->
+        <section id="contact" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-purple-200/60 dark:border-photonic-800/40">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+                <div class="lg:col-span-5 space-y-6">
+                    <div>
+                        <div class="font-mono text-xs uppercase tracking-widest text-photonic-600 dark:text-photonic-400 mb-2" data-i18n="ct_kicker">08 // Connect</div>
+                        <h2 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white" data-i18n="ct_title">Luminate 2027 & Partner Inquiries</h2>
+                        <p class="text-sm text-slate-600 dark:text-slate-300 mt-3 leading-relaxed" data-i18n="ct_desc">
+                            Direct channel for accelerators, defense/aerospace primes, and deep-tech investors evaluating our €1M Pre-Seed round and LEO flat-optics payload.
+                        </p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-3 p-4 rounded-xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900">
+                            <div class="flex items-center gap-3">
+                                <i data-lucide="mail" class="w-5 h-5 text-photonic-600 dark:text-photonic-400"></i>
+                                <span class="font-mono text-sm font-semibold text-slate-900 dark:text-white">ai@tarsens.com</span>
+                            </div>
+                            <button id="copy-email-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-100 dark:bg-photonic-900/50 text-purple-900 dark:text-photonic-300 hover:bg-purple-200 dark:hover:bg-photonic-800/60 font-mono text-xs transition-colors">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span id="copy-email-text" data-i18n="ct_copy">Copy</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-3 p-4 rounded-xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900">
+                            <i data-lucide="phone" class="w-5 h-5 text-photonic-600 dark:text-photonic-400"></i>
+                            <a href="tel:+905068505798" class="font-mono text-sm font-semibold text-slate-900 dark:text-white hover:text-photonic-500">+90 506 850 57 98</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Mailto Composer -->
+                <div class="lg:col-span-7">
+                    <form id="inquiry-form" class="p-6 sm:p-8 rounded-2xl border border-purple-200 dark:border-photonic-700/60 bg-white dark:bg-obsidian-900 shadow-lg space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="fm_name">Your Name / Organization</label>
+                                <input type="text" id="fm-name" required class="w-full px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-photonic-800 bg-purple-50/40 dark:bg-obsidian-950 text-sm focus:outline-none focus:ring-2 focus:ring-photonic-500" placeholder="Jane Doe — Luminate / Venture">
+                            </div>
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="fm_type">Inquiry Type</label>
+                                <select id="fm-type" class="w-full px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-photonic-800 bg-purple-50/40 dark:bg-obsidian-950 text-sm focus:outline-none focus:ring-2 focus:ring-photonic-500">
+                                    <option value="Luminate 2027 Cohort">Luminate 2027 Cohort</option>
+                                    <option value="Pre-Seed Investment (€1M)">Pre-Seed Investment (€1M)</option>
+                                    <option value="Aerospace / Defense Partnership">Aerospace / Defense Partnership</option>
+                                    <option value="Technical Due Diligence">Technical Due Diligence</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-mono text-[11px] uppercase text-slate-600 dark:text-slate-400 mb-1.5" data-i18n="fm_msg">Message</label>
+                            <textarea id="fm-msg" rows="4" required class="w-full px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-photonic-800 bg-purple-50/40 dark:bg-obsidian-950 text-sm focus:outline-none focus:ring-2 focus:ring-photonic-500" placeholder="Requesting data room access and briefing call..."></textarea>
+                        </div>
+                        <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-photonic-700 to-photonic-500 hover:from-photonic-600 hover:to-photonic-400 text-white font-semibold text-sm shadow-lg shadow-photonic-600/25 transition-all">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            <span data-i18n="fm_submit">Open Briefing Email</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==========================================
+         FOOTER
+         ========================================== -->
+    <footer class="relative z-10 border-t border-purple-200 dark:border-photonic-800/50 bg-white dark:bg-obsidian-950 py-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-slate-500 dark:text-slate-400">
+            <div>© 2026 LITHOLABS by TACTIFLUX. <span data-i18n="ft_rights">All rights reserved.</span></div>
+            <div class="flex flex-wrap items-center gap-5">
+                <a href="cstezcan.html" class="hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors" data-i18n="nav_founder">Founder Profile</a>
+                <a href="index.html" class="hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors">TARSENS Portal</a>
+                <a href="https://www.youtube.com/@tactiflux/shorts" target="_blank" rel="noopener noreferrer" class="hover:text-photonic-600 dark:hover:text-photonic-400 transition-colors flex items-center gap-1">
+                    <i data-lucide="youtube" class="w-3.5 h-3.5"></i> YouTube Shorts
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notification Banner (No alert()) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-obsidian-900 dark:bg-white text-white dark:text-obsidian-950 font-mono text-xs shadow-xl border border-photonic-500/40"></div>
+
+    <!-- ==========================================
+         JAVASCRIPT ENGINE
+         ========================================== -->
+    <script>
+        /* -------------------------------------------------------
+         * 1. PHOTO_REGISTRY (Easy One-Go Batch Image Swapping)
+         *    Replace `src: null` with local paths (e.g. "3D-1.jpg")
+         * ------------------------------------------------------- */
+        const PHOTO_REGISTRY = [
+            {
+                id: 'afm_3d_1',
+                src: 3D-1.jpg, // e.g., '3D-1.jpg'
+                fallbackLabel: '3D-1.jpg',
+                badge: 'AFM 3D SCAN',
+                title_en: 'Fresnel Zone Profile A',
+                title_tr: 'Fresnel Bölge Profili A',
+                meta: '25.313µm × 364.83nm height',
+                accent: '#a855f7'
+            },
+            {
+                id: 'afm_3d_2',
+                src: 3D-2.jpg, // e.g., '3D-2.jpg'
+                fallbackLabel: '3D-2.jpg',
+                badge: 'AFM 3D SCAN',
+                title_en: 'Fresnel Zone Profile B',
+                title_tr: 'Fresnel Bölge Profili B',
+                meta: '30.000µm × 526.58nm height',
+                accent: '#c084fc'
+            },
+            {
+                id: 'wafer_1024',
+                src: null,
+                fallbackLabel: 'wafer_1024.jpg',
+                badge: 'MICROLENS ARRAY',
+                title_en: '1024-Lens Wafer Die',
+                title_tr: '1024-Lens Wafer Kalıbı',
+                meta: 'Parallel UV Mask Exposure',
+                accent: '#9333ea'
+            },
+            {
+                id: 'usaf_1951',
+                src: null,
+                fallbackLabel: 'usaf_1951.jpg',
+                badge: 'RESOLUTION TEST',
+                title_en: 'USAF 1951 Target Capture',
+                title_tr: 'USAF 1951 Çözünürlük Testi',
+                meta: '0.996 SSIM | 42.85 dB PSNR',
+                accent: '#7e22ce'
+            },
+            {
+                id: 'recon_samples',
+                src: null,
+                fallbackLabel: 'recon_samples.jpg',
+                badge: 'RECONSTRUCTION',
+                title_en: 'AI Reconstruction Samples',
+                title_tr: 'Yapay Zeka Geri-Çatım Örnekleri',
+                meta: 'Data-Driven Flat Optics',
+                accent: '#a855f7'
+            },
+            {
+                id: 'live_video_fzp',
+                src: null,
+                fallbackLabel: 'live_video_fzp.mp4',
+                badge: 'OPTICAL BENCH',
+                title_en: 'Live FZP Video Stream',
+                title_tr: 'Canlı FZP Video Akışı',
+                meta: '320µm Aperture Prototype',
+                accent: '#c084fc'
+            }
+        ];
+
+        function buildSvgPlaceholder(item) {
+            return `
+                <div class="w-full h-48 bg-gradient-to-br from-[#160b29] via-[#0f0a1c] to-[#231042] flex flex-col items-center justify-center p-4 text-center relative overflow-hidden">
+                    <svg class="absolute inset-0 w-full h-full opacity-20" viewBox="0 0 200 120" preserveAspectRatio="none">
+                        <circle cx="100" cy="60" r="45" fill="none" stroke="${item.accent}" stroke-width="0.8"/>
+                        <circle cx="100" cy="60" r="30" fill="none" stroke="${item.accent}" stroke-width="0.8" stroke-dasharray="4 3"/>
+                        <circle cx="100" cy="60" r="15" fill="none" stroke="#ffffff" stroke-width="0.6"/>
+                        <path d="M0 60 H200 M100 0 V120" stroke="${item.accent}" stroke-width="0.4"/>
+                    </svg>
+                    <span class="relative z-10 font-mono text-[10px] tracking-widest px-2.5 py-1 rounded bg-photonic-500/20 border border-photonic-400/40 text-photonic-200 mb-2">${item.badge}</span>
+                    <span class="relative z-10 font-mono text-xs text-slate-300 font-semibold">${item.fallbackLabel}</span>
+                    <span class="relative z-10 font-mono text-[10px] text-purple-300/70 mt-1">PHOTO_REGISTRY['${item.id}']</span>
+                </div>
+            `;
+        }
+
+        function renderPhotoRegistry(lang = 'en') {
+            const grid = document.getElementById('photo-registry-grid');
+            if (!grid) return;
+            grid.innerHTML = PHOTO_REGISTRY.map(item => {
+                const title = lang === 'tr' ? item.title_tr : item.title_en;
+                const media = item.src
+                    ? `<img src="${item.src}" alt="${title}" class="photo-slot-img w-full h-48 object-cover" onerror="this.parentElement.innerHTML = ''">`
+                    : buildSvgPlaceholder(item);
+                return `
+                    <article class="photo-slot rounded-2xl border border-purple-200 dark:border-photonic-800/60 bg-white dark:bg-obsidian-900 overflow-hidden shadow-sm hover:border-photonic-400 transition-all">
+                        <div class="overflow-hidden border-b border-purple-100 dark:border-photonic-800/50">${media}</div>
+                        <div class="p-4">
+                            <h3 class="font-bold text-sm text-slate-900 dark:text-white">${title}</h3>
+                            <p class="font-mono text-[11px] text-photonic-600 dark:text-photonic-400 mt-1">${item.meta}</p>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        /* -------------------------------------------------------
+         * 2. BILINGUAL I18N DICTIONARY (ENG / TRK)
+         * ------------------------------------------------------- */
+        const I18N = {
+            en: {
+                nav_subtitle: 'A TARSENS R&D Spinoff',
+                nav_vision: 'Vision', nav_comparison: 'EO Specs', nav_mfg: 'Stack',
+                nav_afm: 'AFM Lab', nav_roadmap: 'Roadmap', nav_team: 'Team',
+                nav_contact: 'Contact', nav_founder: 'Founder',
+                hero_badge: 'LUMINATE STARTUP ACCELERATOR // 2027 COHORT',
+                hero_headline_accent: 'The ASML of Space',
+                hero_tagline: 'Data-Driven Flat Optics for Autonomous Resilience.',
+                hero_desc: 'Deploying miniaturized micro-lens producing lithography satellites in orbit and the Asteroid Belt to multiply "von Neumann probe" type self-replicating asteroid miners. Instead of shipping fragile glass optics across deep space, probes print and upgrade their own visual hardware in situ.',
+                cta_apply: 'Apply / Partner', cta_diligence: 'Technical Due Diligence', cta_founder: 'Founder Profile',
+                canvas_header: 'LIVE UV EXPOSURE SIMULATOR',
+                canvas_hint: 'Move cursor / touch to steer UV beam',
+                m1_label: 'Optical Fidelity', m1_sub: 'Max 0.9998 static, Min 0.311 transition; 42.85 dB PSNR',
+                m2_label: 'SWaP Reduction', m2_sub: 'Optics Volume / Payload Mass Reduction',
+                m3_label: 'Launch Economics', m3_sub: 'Launch Cost Reduction via Rideshare',
+                m4_label: 'Manufacturing BOM', m4_sub: 'Component BOM Cost Reduction vs. Glass',
+                m5_label: 'Seed Financing', m5_sub: 'Pre-Seed Target / 9-Month Roadmap',
+                brief_kicker: '01 // Executive Briefing', brief_title: 'Why Legacy Glass Fails in Deep Space',
+                prob_badge: 'The Problem // Legacy Optics', prob_title: 'Fragile, Heavy & Impossible to Upgrade',
+                prob_desc: 'The Hubble Space Telescope spherical aberration error required a $50M ($112M inflation-adjusted) emergency servicing mission. Traditional ground-and-polished glass optics are bulky, brittle under launch vibration, thermally unstable, and permanently fixed in focal length once launched into orbit.',
+                prob_li1: '$100M+ launch costs driven by massive glass payloads',
+                prob_li2: 'Zero in-orbit repairability after micrometeorite/radiation damage',
+                prob_li3: 'Supply-chain bottleneck for deep-space autonomous swarms',
+                sol_badge: 'The Solution // LITHOLABS', sol_title: 'In-Situ Print-On-Demand Metalenses & Flat Optics',
+                sol_desc: 'LITHOLABS miniaturizes UV mask-based lithography into a CubeSat-compatible payload. By encoding optical designs as software datasets, spacecraft dynamically fabricate Fresnel zone plates and flat metalenses directly on demand—turning optical hardware into an over-the-air updatable asset.',
+                sol_li1: '90% volume & 70% mass reduction vs. refractive glass stacks',
+                sol_li2: '1024-lens parallel wafer fabrication with 0.996 SSIM fidelity',
+                sol_li3: 'Instant focal & spectral re-tooling via digital mask updates',
+                vn_badge: 'Deep Space Autonomy // Luminate 2027 Vision',
+                vn_title: 'Asteroid Belt & von Neumann Probe Self-Replication',
+                vn_desc: 'True interplanetary scale requires breaking Earth\'s supply chain tether. By pairing LITHOLABS optical lithography with semiconductor chip lithography, we establish the first truly Autonomous Resilience System—enabling self-replicating "von Neumann probe" asteroid miners in the Asteroid and Kuiper Belts to fabricate both their computational hardware and their visual hardware on demand.',
+                vn_c1_t: '1. Mine & Refine', vn_c1_d: 'In-situ silicates & metals harvested from NEOs & Asteroid Belt.',
+                vn_c2_t: '2. Print Optics', vn_c2_d: 'LITHOLABS prints UV-cured flat lenses & imaging arrays locally.',
+                vn_c3_t: '3. Multiply Fleet', vn_c3_d: 'Exponential probe deployment without Earth launch bottlenecks.',
+                cmp_kicker: '02 // Technical Due Diligence', cmp_title: 'EO Satellite Comparison Matrix',
+                cmp_sub: 'Benchmarking legacy space agencies against Tactiflux / LITHOLABS flat-optics architectures.',
+                tbl_metric: 'Parameter', tbl_mass: 'Total Launch Mass', tbl_power: 'Power Budget',
+                tbl_life: 'Design Life', tbl_cost: 'Launch Cost (Est.)',
+                mfg_kicker: '03 // Core Know-How 1–3', mfg_title: 'In-House Full-Stack Manufacturing Base',
+                mfg_sub: 'Custom hardware engineered in-house using COTS & 3D-printed scalability for zero-gravity adaptation.',
+                mfg1_t: 'Custom Wafer Stage', mfg1_d: 'Micron-level X-Y-Z & angular alignment stage designed for repeatable mask-to-substrate registration in compact enclosures.',
+                mfg2_t: 'Masked Lithography Setup', mfg2_d: 'Collimated UV exposure engine with 3D-printed & COTS scalability—engineered for rapid CubeSat form-factor miniaturization.',
+                mfg3_t: 'Custom Spin & Dip Coaters', mfg3_d: 'Closed-loop RPM controllers depositing uniform photopolymer & photoresist films across wafers with sub-micron thickness variance.',
+                mfg4_t: 'Custom Heat Bed', mfg4_d: 'PID-regulated thermal curing platform ensuring precise soft-bake and post-exposure bake profiles for optical polymer stability.',
+                gal_kicker: '04 // Empirical Proof', gal_title: 'Validation & AFM / Wafer Gallery',
+                rm_kicker: '05 // Strategic Execution', rm_title: 'Roadmap & Milestones',
+                p1_title: 'Core Validation', p1_desc: 'PVD-coated flat optics engineered for high-speed UAV/UGV collision avoidance. Establishing repeatable optical benchmarks (0.996 SSIM) on Earth.',
+                p2_title: 'Productization', p2_desc: 'Miniature LITHOLABS setup integrated into Defense UGV platforms and a 27U CubeSat scheduled for SpaceX rideshare LEO demonstration.',
+                p3_title: 'Market Entry & Deep Space', p3_desc: 'Commercial EO/GEO constellations, Deep Space missions (Moon, Mars, Ganymede), and Asteroid Belt von Neumann probe integration.',
+                eco_kicker: 'Ecosystem & Landscape', eco_title: 'Global Photonics Peers & Benchmarks',
+                rec_kicker: 'Institutional Pedigree', rec_title: 'TARSENS Foundation (Est. 2017)',
+                team_kicker: '06 // The "Mad Team"', team_title: 'Builders & Academic Advisors',
+                tm1_role: 'Founder & Mad Inventor', tm1_bio: '4th-generation farmer turned deep-tech founder. 3x NVIDIA GPU Grant Recipient. 10+ yrs Edge AI/Jetson, 15+ yrs image processing, 20+ yrs embedded electronics.', tm1_link: 'View Full Dossier',
+                tm2_role: 'UV Systems Advisor', tm2_bio: 'Atomic & Molecular Physics, Uludağ University. Advises on UV exposure physics, collimation optics, and photopolymer light-matter interaction.',
+                tm3_role: 'System Designer', tm3_bio: 'Solid State Physics, Uludağ University. Lead system designer for Spincoater v1.0 & Wafer Stage v1.0 hardware prototypes.',
+                ip_kicker: '07 // Intellectual Property', ip_title: 'Patents & IP Vault',
+                ip1: 'TRIO Triple-Camera 1,000 kph Obstacle Avoidance', ip2: 'Metalens Prismatic Anti-Glare',
+                ip3: 'Realtime NDVI Multispectral Edge AI Camera', ip4: 'Optical Produce Sorting',
+                ct_kicker: '08 // Connect', ct_title: 'Luminate 2027 & Partner Inquiries',
+                ct_desc: 'Direct channel for accelerators, defense/aerospace primes, and deep-tech investors evaluating our €1M Pre-Seed round and LEO flat-optics payload.',
+                ct_copy: 'Copy', fm_name: 'Your Name / Organization', fm_type: 'Inquiry Type', fm_msg: 'Message',
+                fm_submit: 'Open Briefing Email', ft_rights: 'All rights reserved.'
+            },
+            tr: {
+                nav_subtitle: 'Bir TARSENS Ar-Ge Yan Kuruluşu',
+                nav_vision: 'Vizyon', nav_comparison: 'EO Teknik', nav_mfg: 'Altyapı',
+                nav_afm: 'AFM Lab', nav_roadmap: 'Yol Haritası', nav_team: 'Ekip',
+                nav_contact: 'İletişim', nav_founder: 'Kurucu',
+                hero_badge: 'LUMINATE GİRİŞİM HIZLANDIRICI // 2027 DÖNEMİ',
+                hero_headline_accent: 'Uzayın ASML’i',
+                hero_tagline: 'Otonom Dayanıklılık için Veri Odaklı Düz Optikler.',
+                hero_desc: 'Yörüngede ve Asteroit Kuşağı’nda "von Neumann sondası" tipi kendini kopyalayan asteroit madencilerini çoğaltmak için minyatür mikro-lens üreten litografi uyduları konuşlandırıyoruz. Kırılgan cam optikleri derin uzaya taşımak yerine, sondalar kendi görsel donanımlarını yerinde üretip günceller.',
+                cta_apply: 'Başvur / Ortak Ol', cta_diligence: 'Teknik İnceleme', cta_founder: 'Kurucu Profili',
+                canvas_header: 'CANLI UV POZLAMA SİMÜLATÖRÜ',
+                canvas_hint: 'UV ışınını yönlendirmek için imleci hareket ettirin',
+                m1_label: 'Optik Doğruluk', m1_sub: 'Maks 0.9998 statik, Min 0.311 geçiş; 42.85 dB PSNR',
+                m2_label: 'SWaP Azaltma', m2_sub: 'Optik Hacim / Faydalı Yük Kütle Azaltımı',
+                m3_label: 'Fırlatma Ekonomisi', m3_sub: 'Rideshare ile Fırlatma Maliyeti Düşüşü',
+                m4_label: 'Üretim Maliyeti', m4_sub: 'Cama Kıyasla Bileşen BOM Maliyeti Düşüşü',
+                m5_label: 'Tohum Finansman', m5_sub: 'Pre-Seed Hedefi / 9 Aylık Yol Haritası',
+                brief_kicker: '01 // Yönetici Özeti', brief_title: 'Geleneksel Cam Neden Derin Uzayda Yetersiz?',
+                prob_badge: 'Problem // Geleneksel Optikler', prob_title: 'Kırılgan, Ağır ve Güncellenemez',
+                prob_desc: 'Hubble Uzay Teleskobu’ndaki küresel sapma hatası $50M (enflasyon düzeltmeli $112M) tutarında acil bakım görevi gerektirdi. Geleneksel taşlanmış cam optikler ağırdır, fırlatma titreşiminde kırılgandır ve yörüngeye çıktıktan sonra odak uzaklığı sabit kalır.',
+                prob_li1: 'Devasa cam yüklerin yarattığı $100M+ fırlatma maliyetleri',
+                prob_li2: 'Mikrometeorit/radyasyon hasarı sonrası sıfır onarılabilirlik',
+                prob_li3: 'Derin uzay otonom sürüleri için tedarik zinciri darboğazı',
+                sol_badge: 'Çözüm // LITHOLABS', sol_title: 'Yerinde Talep Üzerine Metalens ve Düz Optik Üretimi',
+                sol_desc: 'LITHOLABS, UV maske tabanlı litografiyi CubeSat uyumlu bir yüke indirger. Optik tasarımları yazılım veri seti olarak kodlayarak uzay araçlarının Fresnel bölge plakalarını yerinde üretmesini sağlar.',
+                sol_li1: 'Cam optiklere kıyasla %90 hacim ve %70 kütle tasarrufu',
+                sol_li2: '0.996 SSIM doğrulukla 1024-lens paralel wafer üretimi',
+                sol_li3: 'Dijital maske güncellemeleriyle anında odak ve spektrum değişimi',
+                vn_badge: 'Derin Uzay Otonomisi // Luminate 2027 Vizyonu',
+                vn_title: 'Asteroit Kuşağı ve von Neumann Sondası Öz-Çoğalma',
+                vn_desc: 'Gerçek gezegenlerarası ölçek, Dünya tedarik zinciri bağını koparmayı gerektirir. LITHOLABS optik litografisini çip litografisiyle eşleştirerek, Asteroit ve Kuiper Kuşağı’ndaki sondaların hem işlemci hem görsel donanımlarını yerinde üretmesini sağlayan ilk Otonom Dayanıklılık Sistemini kuruyoruz.',
+                vn_c1_t: '1. Kazı ve Rafine Et', vn_c1_d: 'NEO ve Asteroit Kuşağı’ndan yerinde silikat ve metal çıkarımı.',
+                vn_c2_t: '2. Optik Üret', vn_c2_d: 'LITHOLABS UV kürlenmiş düz lens ve görüntüleme dizilerini üretir.',
+                vn_c3_t: '3. Filoyu Çoğalt', vn_c3_d: 'Dünya fırlatma darboğazı olmadan üstel sonda konuşlandırması.',
+                cmp_kicker: '02 // Teknik İnceleme', cmp_title: 'EO Uydu Karşılaştırma Matrisi',
+                cmp_sub: 'Geleneksel uzay ajanslarının Tactiflux / LITHOLABS düz optik mimarileriyle kıyaslaması.',
+                tbl_metric: 'Parametre', tbl_mass: 'Toplam Fırlatma Kütlesi', tbl_power: 'Güç Bütçesi',
+                tbl_life: 'Tasarım Ömrü', tbl_cost: 'Fırlatma Maliyeti (Tah.)',
+                mfg_kicker: '03 // Temel Know-How 1–3', mfg_title: 'Şirket İçi Uçtan Uca Üretim Altyapısı',
+                mfg_sub: 'Sıfır yerçekimi adaptasyonu için COTS ve 3B baskı ölçeklenebilirliğiyle geliştirilmiş özel donanım.',
+                mfg1_t: 'Özel Wafer Sahnesi', mfg1_d: 'Kompakt muhafazalarda tekrarlanabilir maske-altlık hizalaması için mikron seviyeli X-Y-Z sahne.',
+                mfg2_t: 'Maskeli Litografi Düzeneği', mfg2_d: 'Hızlı CubeSat minyatürizasyonu için tasarlanmış kolime UV pozlama motoru.',
+                mfg3_t: 'Özel Spin & Dip Kaplayıcılar', mfg3_d: 'Wafer üzerinde alt-mikron kalınlık homojenliği sağlayan kapalı döngü fotopolimer kaplayıcılar.',
+                mfg4_t: 'Özel Isıtıcı Tabla', mfg4_d: 'Optik polimer kararlılığı için hassas yumuşak ve pozlama sonrası pişirme sağlayan PID kontrollü platform.',
+                gal_kicker: '04 // Deneysel Kanıt', gal_title: 'Doğrulama & AFM / Wafer Galerisi',
+                rm_kicker: '05 // Stratejik Yürütme', rm_title: 'Yol Haritası ve Kilometre Taşları',
+                p1_title: 'Çekirdek Doğrulama', p1_desc: 'Yüksek hızlı İHA/İKA çarpışma önleme için PVD kaplamalı düz optikler. Dünya\'da 0.996 SSIM referansının kanıtlanması.',
+                p2_title: 'Ürünleştirme', p2_desc: 'Savunma İKA platformlarına ve SpaceX rideshare LEO görevi için 27U CubeSat\'a entegre minyatür LITHOLABS kurulumu.',
+                p3_title: 'Pazara Giriş & Derin Uzay', p3_desc: 'Ticari EO/GEO takımyıldızları, Derin Uzay görevleri (Ay, Mars, Ganymede) ve Asteroit Kuşağı entegrasyonu.',
+                eco_kicker: 'Ekosistem & Pazar', eco_title: 'Küresel Fotonik Rakipler ve Referanslar',
+                rec_kicker: 'Kurumsal Geçmiş', rec_title: 'TARSENS Temeli (Kur. 2017)',
+                team_kicker: '06 // "Çılgın Ekip"', team_title: 'Geliştiriciler ve Akademik Danışmanlar',
+                tm1_role: 'Kurucu & Çılgın Mucit', tm1_bio: '4. kuşak çiftçilikten derin teknoloji kuruculuğuna. 3x NVIDIA GPU Hibe Sahibi. 10+ yıl Edge AI, 15+ yıl görüntü işleme, 20+ yıl gömülü sistem.', tm1_link: 'Tam Özgeçmişi Gör',
+                tm2_role: 'UV Sistemleri Danışmanı', tm2_bio: 'Uludağ Üniversitesi Atom ve Molekül Fiziği. UV pozlama fiziği ve ışık-madde etkileşimi danışmanı.',
+                tm3_role: 'Sistem Tasarımcısı', tm3_bio: 'Uludağ Üniversitesi Katıhal Fiziği. Spincoater v1.0 ve Wafer Stage v1.0 donanım prototipleri baş tasarımcısı.',
+                ip_kicker: '07 // Fikri Mülkiyet', ip_title: 'Patentler ve IP Kasası',
+                ip1: 'TRIO Üçlü Kamera 1.000 km/s Engel Önleme', ip2: 'Metalens Prizmatik Yansıma Önleyici',
+                ip3: 'Gerçek Zamanlı NDVI Multispektral Edge AI Kamera', ip4: 'Optik Ürün Ayıklama',
+                ct_kicker: '08 // İletişim', ct_title: 'Luminate 2027 & Ortaklık Talepleri',
+                ct_desc: '€1M Pre-Seed turumuzu ve LEO düz optik faydalı yükümüzü değerlendiren hızlandırıcılar, savunma/havacılık şirketleri ve yatırımcılar için doğrudan kanal.',
+                ct_copy: 'Kopyala', fm_name: 'Adınız / Kurumunuz', fm_type: 'Talep Türü', fm_msg: 'Mesajınız',
+                fm_submit: 'E-Posta Oluştur', ft_rights: 'Tüm hakları saklıdır.'
+            }
+        };
+
+        let currentLang = localStorage.getItem('litholabs_lang') || 'en';
+        function applyLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('litholabs_lang', lang);
+            document.documentElement.lang = lang;
+            const label = document.getElementById('lang-label');
+            if (label) label.textContent = lang === 'en' ? 'ENG' : 'TRK';
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (I18N[lang] && I18N[lang][key]) {
+                    el.innerHTML = I18N[lang][key];
+                }
+            });
+            renderPhotoRegistry(lang);
+        }
+
+        /* -------------------------------------------------------
+         * 3. THEME TOGGLE (Dark/Light persisted in localStorage)
+         * ------------------------------------------------------- */
+        function initTheme() {
+            const saved = localStorage.getItem('litholabs_theme');
+            if (saved === 'light') {
+                document.documentElement.classList.remove('dark');
+            } else {
+                document.documentElement.classList.add('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('litholabs_theme', isDark ? 'dark' : 'light');
+        }
+
+        /* -------------------------------------------------------
+         * 4. INTERACTIVE UV LITHOGRAPHY / MICROLENS CANVAS
+         * ------------------------------------------------------- */
+        function initWaferCanvas() {
+            const canvas = document.getElementById('wafer-canvas');
+            const container = document.getElementById('canvas-container');
+            const coordsEl = document.getElementById('beam-coords');
+            if (!canvas || !container) return;
+
+            const ctx = canvas.getContext('2d');
+            let width = 0, height = 0, dpr = window.devicePixelRatio || 1;
+            let beamX = 0, beamY = 0, targetX = 0, targetY = 0;
+            let time = 0;
+
+            function resize() {
+                const rect = container.getBoundingClientRect();
+                width = rect.width;
+                height = rect.height;
+                canvas.width = width * dpr;
+                canvas.height = height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                if (beamX === 0 && beamY === 0) {
+                    beamX = targetX = width / 2;
+                    beamY = targetY = height / 2;
+                }
+            }
+
+            window.addEventListener('resize', resize);
+            resize();
+
+            function setPointer(clientX, clientY) {
+                const rect = canvas.getBoundingClientRect();
+                targetX = clientX - rect.left;
+                targetY = clientY - rect.top;
+            }
+
+            canvas.addEventListener('mousemove', e => setPointer(e.clientX, e.clientY));
+            canvas.addEventListener('touchmove', e => {
+                if (e.touches.length > 0) {
+                    e.preventDefault();
+                    setPointer(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: false });
+            canvas.addEventListener('touchstart', e => {
+                if (e.touches.length > 0) setPointer(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+
+            function draw() {
+                time += 0.025;
+                beamX += (targetX - beamX) * 0.1;
+                beamY += (targetY - beamY) * 0.1;
+
+                // Update coordinates overlay
+                if (coordsEl) {
+                    const ux = ((beamX - width / 2) * 0.85).toFixed(2);
+                    const uy = ((beamY - height / 2) * 0.85).toFixed(2);
+                    coordsEl.textContent = `X: ${ux} µm | Y: ${uy} µm`;
+                }
+
+                // Clear deep obsidian background
+                ctx.fillStyle = '#07030e';
+                ctx.fillRect(0, 0, width, height);
+
+                const cx = width / 2;
+                const cy = height / 2;
+                const maxR = Math.min(width, height) * 0.44;
+
+                // Draw microlens array grid inside wafer circle
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+                ctx.clip();
+
+                const spacing = 22;
+                for (let x = cx - maxR; x <= cx + maxR; x += spacing) {
+                    for (let y = cy - maxR; y <= cy + maxR; y += spacing) {
+                        const dx = x - beamX;
+                        const dy = y - beamY;
+                        const dist = Math.hypot(dx, dy);
+                        const intensity = Math.max(0.12, 1 - dist / 150);
+
+                        ctx.beginPath();
+                        ctx.arc(x, y, 4.5 + intensity * 2.5, 0, Math.PI * 2);
+                        ctx.strokeStyle = `rgba(192, 132, 252, ${intensity * 0.7})`;
+                        ctx.lineWidth = intensity > 0.6 ? 1.4 : 0.7;
+                        ctx.stroke();
+
+                        if (intensity > 0.45) {
+                            ctx.beginPath();
+                            ctx.arc(x, y, 1.4, 0, Math.PI * 2);
+                            ctx.fillStyle = `rgba(255, 255, 255, ${intensity})`;
+                            ctx.fill();
+                        }
+                    }
+                }
+                ctx.restore();
+
+                // Outer wafer border ring
+                ctx.beginPath();
+                ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(168, 85, 247, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Animated Fresnel Zone Plate rings centered on UV beam
+                for (let n = 1; n <= 9; n++) {
+                    const r = Math.sqrt(n) * 26 + ((time * 8) % 12);
+                    const alpha = Math.max(0.05, 0.85 - n * 0.08);
+                    ctx.beginPath();
+                    ctx.arc(beamX, beamY, r, 0, Math.PI * 2);
+                    ctx.strokeStyle = n % 2 === 0
+                        ? `rgba(255, 255, 255, ${alpha * 0.75})`
+                        : `rgba(168, 85, 247, ${alpha})`;
+                    ctx.lineWidth = n === 1 ? 2 : 1.1;
+                    ctx.stroke();
+                }
+
+                // UV exposure radial glow
+                const grad = ctx.createRadialGradient(beamX, beamY, 2, beamX, beamY, 130);
+                grad.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+                grad.addColorStop(0.2, 'rgba(192, 132, 252, 0.28)');
+                grad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(beamX, beamY, 130, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Precision crosshair
+                ctx.strokeStyle = 'rgba(216, 180, 254, 0.65)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(beamX - 18, beamY);
+                ctx.lineTo(beamX + 18, beamY);
+                ctx.moveTo(beamX, beamY - 18);
+                ctx.lineTo(beamX, beamY + 18);
+                ctx.stroke();
+
+                requestAnimationFrame(draw);
+            }
+
+            requestAnimationFrame(draw);
+        }
+
+        /* -------------------------------------------------------
+         * 5. TOAST, CLIPBOARD & FORM HANDLERS
+         * ------------------------------------------------------- */
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        function copyEmail() {
+            const email = 'ai@tarsens.com';
+            const temp = document.createElement('textarea');
+            temp.value = email;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast(currentLang === 'tr' ? 'Kopyalandı: ai@tarsens.com' : 'Copied: ai@tarsens.com');
+            } catch (e) {
+                showToast('ai@tarsens.com');
+            }
+            document.body.removeChild(temp);
+        }
+
+        /* -------------------------------------------------------
+         * 6. BOOTSTRAP
+         * ------------------------------------------------------- */
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            if (window.lucide) lucide.createIcons();
+            applyLanguage(currentLang);
+
+            document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme);
+            document.getElementById('lang-toggle')?.addEventListener('click', () => {
+                applyLanguage(currentLang === 'en' ? 'tr' : 'en');
+            });
+
+            document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+                document.getElementById('mobile-menu')?.classList.toggle('hidden');
+            });
+
+            document.getElementById('copy-email-btn')?.addEventListener('click', copyEmail);
+
+            document.getElementById('inquiry-form')?.addEventListener('submit', e => {
+                e.preventDefault();
+                const name = document.getElementById('fm-name').value.trim();
+                const type = document.getElementById('fm-type').value;
+                const msg = document.getElementById('fm-msg').value.trim();
+                const subject = encodeURIComponent(`[LITHOLABS // ${type}] ${name}`);
+                const body = encodeURIComponent(`From: ${name}\nCategory: ${type}\n\n${msg}`);
+                window.location.href = `mailto:ai@tarsens.com?subject=${subject}&body=${body}`;
+                showToast(currentLang === 'tr' ? 'E-posta istemcisi açılıyor...' : 'Opening email composer...');
+            });
+        });
+
+        window.addEventListener('load', () => {
+            initWaferCanvas();
+        });
+    </script>
+</body>
+</html>
